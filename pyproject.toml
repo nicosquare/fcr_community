@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fcr-community"
+version = "0.1.0"
+description = "Study of energy communities providing French FCR with MPC and a learned reserve margin"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { file = "LICENSE" }
+dependencies = ["open-energy-lab"]
+
+[dependency-groups]
+dev = ["pytest>=8.4,<9"]
+notebook = [
+    "ipykernel>=6.29,<8",
+    "jupyterlab>=4.4,<5",
+    "matplotlib>=3.10,<4",
+]
+
+[tool.uv.sources]
+open-energy-lab = { path = "oel", editable = true }
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fcr_community"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--import-mode=importlib"]
