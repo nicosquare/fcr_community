@@ -1,0 +1,131 @@
+# EPITA study spec: energy communities providing French FCR
+
+Draft 2026-12-06. No venue fixed yet. Runs at lower intensity than BS2027
+until 15 January 2027, then becomes the main project. Source proposal:
+`oel/papers/epita-refinement.md`.
+
+## Question
+
+Can a learned rule that chooses the reserve margin δ_b for each 4-hour FCR
+product earn more than MPC with a fixed margin, at the same measured
+non-delivery rate? MPC still checks feasibility, splits the commitment
+among participants and plans recovery. Main result: value vs. measured
+non-delivery rate, with ΔV(1 %) between RL and FIX.
+
+## What OEL already has
+
+- Market data: French day-ahead (ENTSO-E A44) and FCR contracted volume and
+  price (A81/A52), with immutable artifacts (`market.entsoe`).
+- FCR chain for one battery site: bid plans and symmetric envelopes
+  (`simulator.fcr_bid_plan`), bid evaluation and settlement
+  (`fcr_bid_evaluation`, `fcr_settlement`), rolling evaluation and backtest,
+  robust FCR bidding with HiGHS (`control.robust_fcr_bidding`,
+  `robust_fcr_rolling`).
+- Activation traces from imported data (`market.activation`), currently
+  aimed at regulation signals, not frequency.
+- Weather and PV (PVGIS), demand modelling, battery simulator.
+
+## What is missing
+
+1. **Frequency to FCR response**: g_FCR(f) (±10 mHz deadband, full response
+   at ±200 mHz, linear between), requested power `P_req = P_base + R_b a_t`,
+   simulated at 1-10 s steps with SOC tracking.
+2. **French FCR rules**: six 4-h products per day, symmetric offers, 1 MW
+   minimum per provider offer, gate 08:00 D-1, results 08:30, capacity paid
+   at the marginal price, energy at spot per 15 min, limited-energy reservoir
+   rules. Check which of these `fcr_bid_plan` already enforces.
+3. **Community**: N participants (load, PV, battery), each sending a
+   capability summary (P↑, P↓, E↑, E↓, availability); a coordinator adds them
+   up; a reserve provider pools K communities until the 1 MW minimum holds.
+4. **Margin policies**: one interface `δ_b = policy(z_b)` with the MPC unchanged.
+   FIX (constant), STAT (quantile or conformal), RL, and NOM (δ = 0).
+5. **Delivery metrics**: non-delivery per product, e^P and e^E error
+   measures, recovery time, next-product availability.
+6. **Uncertainty generators**: frequency (block resampling of measured
+   TransnetBW 1 s data, plus labelled synthetic stress blocks), participant unavailability (two-state
+   Markov plus common shocks), forecast errors (block-resampled).
+
+## Controllers
+
+All share the same scenarios, MPC model and allowed margins
+{0, .05, .10, .15, .20, .30}.
+
+| ID | Role |
+|---|---|
+| SC | Self-consumption only, no FCR (cost of reserving) |
+| NOM | FCR MPC, δ = 0 (diagnostic) |
+| FIX | FCR MPC, each fixed δ (main comparison) |
+| STAT | δ_b from a calibrated quantile model on z_b |
+| RL | δ_b = π_θ(z_b); start with a contextual bandit over the 6 margins, move to RL only if later-product effects (SOC, recovery) matter |
+| PI | Hindsight benchmark |
+
+Information rule: the D-1 decision uses only data available by 08:00 D-1.
+Fast response follows frequency locally; neither MPC nor RL controls it.
+
+## Time steps
+
+Bid: daily at D-1. Community MPC: 15 min. Frequency response: 1-10 s.
+Settlement: 15 min.
+
+## Experiment sizes
+
+From the proposal, provisional:
+
+- Communities of 20, 50 (main) and 100 participants; pooled community
+  capacities of 0.25, 0.5 and 1 MW.
+- Validation: 180 days x 3 communities. Test: 365 unseen days x 5
+  communities. Training: simulation only, 5-10 seeds.
+- Paired cluster bootstrap over days and communities, 10,000 resamples.
+
+First paper cut: the 50-participant case, one year of test data, SC/NOM/FIX/
+STAT/PI first, then RL.
+
+## Code split
+
+OEL (`oel/`, branch per feature, one PR each, tested):
+
+- `simulator/fcr_frequency.py`: g_FCR, fast-response replay with SOC,
+  delivery metrics.
+- French product rules on top of `fcr_bid_plan` (6 x 4 h, 1 MW pooled
+  minimum, gate time).
+- `simulator/community.py`: participants, capability summaries, pooling.
+- Margin policy interface in `control/`, with FIX and STAT; the MPC is an
+  extension of `robust_fcr_bidding` to a pooled community envelope.
+- Generators for frequency, unavailability and forecast errors.
+
+This repo:
+
+- `configs/`: communities, data periods, seeds, margin grid.
+- `data/` (gitignored): TransnetBW frequency, never committed or
+  redistributed (TransnetBW keeps the copyright).
+- `src/fcr_community/`: Enedis and frequency data preparation, RL training,
+  evaluation runs, bootstrap and figures.
+- Data provenance tags on every input: `observed`, `observed-derived`,
+  `synthetic-calibrated`, `synthetic-stress`, `private/anonymized`.
+
+## Milestones (lower intensity until 15 Jan)
+
+| By | Deliverable |
+|---|---|
+| 20 Dec | Frequency data decided; g_FCR + fast-response replay + delivery metrics (PR 1) |
+| 15 Jan | Community model and pooling (PR 2); French product rules (PR 3) |
+| 31 Jan | Pooled MPC + FIX/NOM/SC runs on validation |
+| 15 Feb | STAT and PI; test-set protocol frozen |
+| 28 Feb | Contextual bandit / RL; full test and bootstrap |
+
+## Decisions (2026-12-06)
+
+1. **Frequency**: measured Continental Europe frequency at 1 s from
+   TransnetBW (2011-2020, via the
+   [KIT power-grid-frequency database](https://kit-iai-dracos.github.io/PGF_IAI/database/)),
+   used locally only, tagged `observed`; train, validation and test on
+   separate years; synthetic stress blocks tagged `synthetic-stress`.
+   Caveat: these years precede the daily 4-h FCR auctions (mid-2020), so
+   test days pair recent prices with frequency from another year; report
+   this as `observed-derived`. Optional: check netztransparenz.de's
+   second-resolution data for more recent years.
+2. **Venue**: decided with the EPITA host; the plan above stands until then.
+3. **MPC**: one pooled MPC over participant capability summaries, extending
+   the existing robust FCR bidder; local MPCs are future work.
+4. **Assets**: load + PV + battery per participant, optionally one shared
+   battery; HVAC is future work.
