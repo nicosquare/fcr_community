@@ -124,9 +124,14 @@ This repo:
    separate years; synthetic stress blocks tagged `synthetic-stress`.
    Caveat: these years precede the daily 4-h FCR auctions (mid-2020), so
    test days pair recent prices with frequency from another year; report
-   this as `observed-derived`. Optional: check the second-resolution data
-   listed under [netztransparenz.de balancing capacity](https://www.netztransparenz.de/en/Balancing-Capacity)
-   for more recent years (not verified).
+   this as `observed-derived`. Newer source (checked 2026-12-06):
+   [netztransparenz.de data in second resolution](https://www.netztransparenz.de/en/Balancing-Capacity/Balancing-Capacity-data/Data-in-second-resolution)
+   publishes Continental Europe grid frequency archived every 1-4 s (plus
+   the German aFRR setpoint), with a date picker starting 2022. Coverage,
+   download format and terms of use not yet confirmed (tables load
+   dynamically; check in a browser and the
+   [API portal](https://api-portal.netztransparenz.de/)). If confirmed,
+   use it for validation and test years, which overlap the FCR auction era.
 2. **Venue**: decided with the EPITA host; the plan above stands until then.
 3. **MPC**: one pooled MPC over participant capability summaries, extending
    the existing robust FCR bidder; local MPCs are future work.
