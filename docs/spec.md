@@ -40,7 +40,7 @@ non-delivery rate, with ΔV(1 %) between RL and FIX.
 4. **Margin policies**: one interface `δ_b = policy(z_b)` with the MPC unchanged.
    FIX (constant), STAT (quantile or conformal), RL, and NOM (δ = 0).
 5. **Delivery metrics**: non-delivery per product, e^P and e^E error
-   measures, recovery time, next-product availability.
+   measures, recovery time, next-product availability (see decision 6).
 6. **Uncertainty generators**: frequency (block resampling of measured
    TransnetBW 1 s data, plus labelled synthetic stress blocks), participant unavailability (two-state
    Markov plus common shocks), forecast errors (block-resampled).
@@ -148,3 +148,11 @@ This repo:
    ([SOGL Art. 156(9)](https://www.legislation.gov.uk/eur/2017/1485/article/156/adopted));
    the final CE minimum activation period is pending at ACER
    ([ACER-ELE-2026-007](https://www.acer.europa.eu/sites/default/files/documents/Media/News/Documents/Public-Notice-ACER-ELE-2026-007.pdf)).
+6. **Non-delivery** (study choice, not an RTE rule): a product fails if the
+   FCR power shortfall exceeds 1 % of R for at least 2 s in a row (RTE asks
+   response to start within 2 s, Règles SSY 4.G.2). e^P is the power error
+   over R (max and RMS); e^E is undelivered energy over R x 15 min; recovery
+   time is the longest stretch in a product when stored energy cannot hold
+   full activation for 15 min in both directions; next-product availability
+   is the largest R the end-of-product energy and power limits support for
+   15 min.
