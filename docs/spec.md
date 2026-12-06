@@ -118,12 +118,15 @@ This repo:
 1. **Frequency**: measured Continental Europe frequency at 1 s from
    TransnetBW (2011-2020, via the
    [KIT power-grid-frequency database](https://kit-iai-dracos.github.io/PGF_IAI/database/)),
-   used locally only, tagged `observed`; train, validation and test on
+   used locally only, tagged `observed`. TransnetBW keeps the copyright and
+   allows republication on request
+   ([Zenodo pre-processed frequency record](https://zenodo.org/record/5105820)); train, validation and test on
    separate years; synthetic stress blocks tagged `synthetic-stress`.
    Caveat: these years precede the daily 4-h FCR auctions (mid-2020), so
    test days pair recent prices with frequency from another year; report
-   this as `observed-derived`. Optional: check netztransparenz.de's
-   second-resolution data for more recent years.
+   this as `observed-derived`. Optional: check the second-resolution data
+   listed under [netztransparenz.de balancing capacity](https://www.netztransparenz.de/en/Balancing-Capacity)
+   for more recent years (not verified).
 2. **Venue**: decided with the EPITA host; the plan above stands until then.
 3. **MPC**: one pooled MPC over participant capability summaries, extending
    the existing robust FCR bidder; local MPCs are future work.
