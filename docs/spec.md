@@ -27,8 +27,8 @@ non-delivery rate, with ΔV(1 %) between RL and FIX.
 
 ## What is missing
 
-1. **Frequency to FCR response**: g_FCR(f) (±10 mHz deadband, full response
-   at ±200 mHz, linear between), requested power `P_req = P_base + R_b a_t`,
+1. **Frequency to FCR response**: g_FCR(f) (linear from 50 Hz, full response
+   at ±200 mHz, no deadband by default; see decision 5), requested power `P_req = P_base + R_b a_t`,
    simulated at 1-10 s steps with SOC tracking.
 2. **French FCR rules**: six 4-h products per day, symmetric offers, 1 MW
    minimum per provider offer, gate 08:00 D-1, results 08:30, capacity paid
@@ -137,3 +137,14 @@ This repo:
    the existing robust FCR bidder; local MPCs are future work.
 4. **Assets**: load + PV + battery per participant, optionally one shared
    battery; HVAC is future work.
+5. **Deadband**: g_FCR has a deadband parameter, default 0, following RTE's
+   expected response ΔP = K·(50 − f) with K = R / 200 mHz
+   ([Règles SSY ch. 4, art. 4.G.2, annexed to CRE délibération 2024-44](https://www.cre.fr/fileadmin/Documents/Deliberations/import/240229_2024-44_approbation_regles_SSY_Regles.pdf)).
+   The ±10 mHz in
+   [SOGL Annex V](https://www.legislation.gov.uk/eur/2017/1485/annex/V/adopted)
+   is the maximum insensitivity plus deadband, not a required deadband;
+   ±10 mHz is run as a sensitivity case. Limited-energy units must hold full
+   activation for 15 min from the start of the alert state
+   ([SOGL Art. 156(9)](https://www.legislation.gov.uk/eur/2017/1485/article/156/adopted));
+   the final CE minimum activation period is pending at ACER
+   ([ACER-ELE-2026-007](https://www.acer.europa.eu/sites/default/files/documents/Media/News/Documents/Public-Notice-ACER-ELE-2026-007.pdf)).
