@@ -1274,6 +1274,7 @@ version = "0.1.0"
 source = { editable = "oel" }
 dependencies = [
     { name = "highspy" },
+    { name = "numpy" },
     { name = "pandas" },
     { name = "pvlib" },
     { name = "pyarrow" },
@@ -1287,6 +1288,7 @@ dependencies = [
 requires-dist = [
     { name = "gurobipy", marker = "extra == 'gurobi'", specifier = "==13.0.2" },
     { name = "highspy", specifier = "==1.15.1" },
+    { name = "numpy" },
     { name = "pandas" },
     { name = "pvlib" },
     { name = "pyarrow", specifier = "==25.0.0" },
