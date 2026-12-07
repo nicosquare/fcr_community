@@ -153,8 +153,12 @@ This repo:
 6. **Non-delivery** (study choice, not an RTE rule): a product fails if the
    FCR power shortfall exceeds 1 % of R for at least 2 s in a row (RTE asks
    response to start within 2 s, Règles SSY 4.G.2). e^P is the power error
-   over R (max and RMS); e^E is undelivered energy over R x 15 min; recovery
-   time is the longest stretch in a product when stored energy cannot hold
-   full activation for 15 min in both directions; next-product availability
+   over R (max and RMS); e^E is undelivered energy over R x 15 min; not-ready
+   time is the time in a product when stored energy cannot hold full
+   activation for 15 min in both directions (a risk indicator: with
+   E/R = 1 h this band is only ~36-66 % SOC, so drift alone counts);
+   recovery time runs from the product's last shortfall to the first step
+   back in that band, possibly in a later product (NaN without a shortfall;
+   flagged if the run ends first); next-product availability
    is the largest R the end-of-product energy and power limits support for
    15 min.
