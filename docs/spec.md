@@ -82,7 +82,9 @@ STAT/PI first, then RL.
 
 ## Code split
 
-OEL (`oel/`, branch per feature, one PR each, tested):
+OEL (`oel/`, branch per feature, one PR each, tested); component PRs (frequency
+response, community, margin policies, generators) also add a short
+walkthrough notebook under `oel/examples/` on synthetic data only:
 
 - `simulator/fcr_frequency.py`: g_FCR, fast-response replay with SOC,
   delivery metrics.
