@@ -1,7 +1,8 @@
 """pgfplots figures for the working document (paper/figures), from synthetic scenarios.
 
 Usage: ``uv run python -m fcr_community.paper_figures [paper/figures]``.
-The scenario matches the OEL walkthrough examples/fcr_frequency_response.
+The scenarios match the OEL walkthroughs examples/fcr_frequency_response and
+examples/fcr_community.
 """
 
 from __future__ import annotations
@@ -11,6 +12,9 @@ from pathlib import Path
 
 import numpy as np
 
+from open_energy_lab.simulator.community import (
+    MIN_OFFER_KW, aggregate, capability_summary, replay_community,
+)
 from open_energy_lab.simulator.fcr_frequency import delivery_metrics, fcr_activation, replay_fcr
 from open_energy_lab.simulator.scenario import BatteryComponent
 
@@ -20,8 +24,8 @@ DOWNSAMPLE_S = 60  # pgfplots handles ~1e3 points per series comfortably
 LABELS = [f"{4 * k:02d}--{4 * k + 4:02d}h" for k in range(6)]
 
 
-def synthetic_day() -> tuple[np.ndarray, BatteryComponent, object, dict[str, np.ndarray]]:
-    """Seeded day of the walkthrough: OU noise plus a -180 mHz, 40-min event at 09:00."""
+def synthetic_frequency() -> np.ndarray:
+    """Seeded day of the walkthroughs: OU noise plus a -180 mHz, 40-min event at 09:00."""
 
     rng = np.random.default_rng(7)
     n = 6 * PRODUCT_STEPS
@@ -30,6 +34,14 @@ def synthetic_day() -> tuple[np.ndarray, BatteryComponent, object, dict[str, np.
         noise[i] = noise[i - 1] * (1 - 1 / 300) + rng.normal(0, 0.0016)
     frequency = 50.0 + noise
     frequency[9 * 3600 : 9 * 3600 + 40 * 60] -= 0.18
+    return frequency
+
+
+def synthetic_day() -> tuple[np.ndarray, BatteryComponent, object, dict[str, np.ndarray]]:
+    """One 1 MW / 1 MWh battery on the synthetic day, recharging 12:00-13:30."""
+
+    frequency = synthetic_frequency()
+    n = frequency.size
     battery = BatteryComponent(
         name="site", capacity_kwh=1000.0, max_charge_kw=1500.0, max_discharge_kw=1500.0,
         charge_efficiency=0.95, discharge_efficiency=0.95,
@@ -78,8 +90,10 @@ def day_data(frequency: np.ndarray, replay) -> np.ndarray:
 
 
 def day_figure(battery: BatteryComponent, metrics: dict[str, np.ndarray], data_path: str) -> str:
-    lo = battery.min_soc + R_KW * 0.25 / battery.discharge_efficiency / battery.capacity_kwh
-    hi = battery.max_soc - R_KW * 0.25 * battery.charge_efficiency / battery.capacity_kwh
+    # ready: a 15 min full activation falls short by at most 1 % of R (decision 9)
+    held = 0.99 * R_KW * 0.25
+    lo = battery.min_soc + held / battery.discharge_efficiency / battery.capacity_kwh
+    hi = battery.max_soc - held * battery.charge_efficiency / battery.capacity_kwh
     failed = "".join(
         rf"\fill[red!10] (axis cs:{4 * k},\pgfkeysvalueof{{/pgfplots/ymin}}) rectangle "
         rf"(axis cs:{4 * k + 4},\pgfkeysvalueof{{/pgfplots/ymax}});" "\n"
@@ -162,21 +176,185 @@ product & failed & undelivered [kWh] & $e^P$ & $e^E$ & not ready [min] & recover
 """
 
 
+def make_community(seed: int, n: int = 50) -> list[BatteryComponent]:
+    """Home batteries: 5, 10 or 13.5 kWh, 3 or 5 kW, starting SOC 30-70 %."""
+
+    rng = np.random.default_rng(seed)
+    batteries = []
+    for i in range(n):
+        capacity, power = float(rng.choice([5.0, 10.0, 13.5])), float(rng.choice([3.0, 5.0]))
+        batteries.append(BatteryComponent(
+            name=f"p{i}", capacity_kwh=capacity, max_charge_kw=power, max_discharge_kw=power,
+            charge_efficiency=0.95, discharge_efficiency=0.95,
+            initial_soc=float(rng.uniform(0.3, 0.7)), min_soc=0.1, max_soc=0.9,
+        ))
+    return batteries
+
+
+def _stored(batteries: list[BatteryComponent]) -> np.ndarray:
+    return np.array([b.initial_soc * b.capacity_kwh for b in batteries])
+
+
+def community_day() -> dict[str, object]:
+    """Walkthrough community on the synthetic day (zero baselines) vs one virtual battery."""
+
+    community = make_community(seed=1)
+    total = aggregate(capability_summary(community, stored_kwh=_stored(community)))
+    activation = fcr_activation(synthetic_frequency())
+    r_kw = 0.9 * float(total["sustainable_kw"])
+    replay = replay_community(
+        activation, dt_s=1.0, batteries=community, shares=None,
+        capacity_kw=r_kw, product_steps=PRODUCT_STEPS,
+    )
+    capacity = sum(b.capacity_kwh for b in community)
+    virtual = BatteryComponent(
+        name="virtual", capacity_kwh=capacity,
+        max_charge_kw=sum(b.max_charge_kw for b in community),
+        max_discharge_kw=sum(b.max_discharge_kw for b in community),
+        charge_efficiency=0.95, discharge_efficiency=0.95,
+        initial_soc=_stored(community).sum() / capacity, min_soc=0.1, max_soc=0.9,
+    )
+    virtual_replay = replay_fcr(activation, dt_s=1.0, baseline_kw=0.0, capacity_kw=r_kw, battery=virtual)
+    pooled = np.cumsum([
+        float(aggregate(capability_summary(c, stored_kwh=_stored(c)))["sustainable_kw"])
+        for c in (make_community(seed=s) for s in range(1, 9))
+    ])
+    return {
+        "community": community, "total": total, "r_kw": r_kw, "pooled": pooled,
+        "replay": replay, "virtual_replay": virtual_replay,
+        "metrics": delivery_metrics(replay, product_steps=PRODUCT_STEPS),
+        "virtual_metrics": delivery_metrics(virtual_replay, product_steps=PRODUCT_STEPS),
+    }
+
+
+def capability_figure(total: dict[str, np.ndarray], pooled: np.ndarray) -> str:
+    envelope = {
+        r"$P^\uparrow$": total["p_up_kw"], r"$P^\downarrow$": total["p_down_kw"],
+        r"$E^\uparrow/T_{\min}$": total["e_up_kwh"] / 0.25,
+        r"$E^\downarrow/T_{\min}$": total["e_down_kwh"] / 0.25,
+    }
+    names = ["Pu", "Pd", "Eu", "Ed"]
+    gray = " ".join(f"({k},{float(v):.1f})" for k, v in zip(names, envelope.values()))
+    k_needed = int(np.argmax(pooled >= MIN_OFFER_KW)) + 1
+    below = " ".join(f"({k},{v:.1f})" for k, v in enumerate(pooled, 1) if v < MIN_OFFER_KW)
+    above = " ".join(f"({k},{v:.1f})" for k, v in enumerate(pooled, 1) if v >= MIN_OFFER_KW)
+    return rf"""\begin{{tikzpicture}}
+\begin{{groupplot}}[group style={{group size=2 by 1, horizontal sep=18mm}},
+  height=5cm, ymin=0, legend style={{font=\footnotesize}}]
+\nextgroupplot[width=0.45\linewidth, ylabel={{kW}}, title={{one community (50 members)}},
+  symbolic x coords={{{",".join(names)},Sc}}, xtick=data,
+  xticklabels={{{",".join("{" + k + "}" for k in envelope)},{{$\sum c_i$}}}},
+  xticklabel style={{font=\footnotesize, rotate=30, anchor=east}}, ybar, bar width=9pt, bar shift=0pt]
+\addplot[fill=gray!50, draw=none] coordinates {{{gray}}};
+\addplot[fill=blue!60, draw=none] coordinates {{(Sc,{float(total["sustainable_kw"]):.1f})}};
+\nextgroupplot[width=0.5\linewidth, ylabel={{$\sum c$ [kW]}}, xlabel={{communities pooled $K$}},
+  title={{pool qualifies from $K={k_needed}$}}, xtick={{1,...,{pooled.size}}}, ybar, bar width=9pt, bar shift=0pt,
+  xmin=0.4, xmax={pooled.size + 0.6}]
+\addplot[fill=gray!50, draw=none] coordinates {{{below}}};
+\addplot[fill=green!50!black, draw=none] coordinates {{{above}}};
+\draw[black, dotted, thick] (axis cs:0.4,{MIN_OFFER_KW}) -- (axis cs:{pooled.size + 0.6},{MIN_OFFER_KW});
+\end{{groupplot}}
+\end{{tikzpicture}}
+"""
+
+
+def community_day_data(day: dict[str, object]) -> np.ndarray:
+    k = DOWNSAMPLE_S
+    replay = day["replay"]
+    mean = lambda x: x.reshape(-1, k).mean(axis=1)  # noqa: E731
+    hours = np.arange(replay.requested_kw.size // k) * k / 3600 + k / 7200
+    capacity = np.array([b.capacity_kwh for b in day["community"]])
+    soc = replay.stored_energy_kwh[:-1:k] / capacity
+    return np.column_stack([
+        hours, mean(replay.requested_kw), mean(replay.delivered_kw),
+        *np.percentile(soc, [10, 50, 90], axis=1), day["virtual_replay"].soc[:-1:k],
+    ])
+
+
+def community_day_figure(day: dict[str, object], data_path: str) -> str:
+    failed = "".join(
+        rf"\fill[red!10] (axis cs:{4 * k},\pgfkeysvalueof{{/pgfplots/ymin}}) rectangle "
+        rf"(axis cs:{4 * k + 4},\pgfkeysvalueof{{/pgfplots/ymax}});" "\n"
+        for k in np.flatnonzero(day["metrics"]["non_delivery"])
+    )
+    boundaries = "".join(
+        rf"\draw[gray!40] (axis cs:{4 * k},\pgfkeysvalueof{{/pgfplots/ymin}}) -- "
+        rf"(axis cs:{4 * k},\pgfkeysvalueof{{/pgfplots/ymax}});" "\n"
+        for k in range(1, 6)
+    )
+    background = failed + boundaries
+    return rf"""\pgfplotstableread{{{data_path}}}\communityday
+\begin{{tikzpicture}}
+\begin{{groupplot}}[group style={{group size=1 by 2, vertical sep=6mm, xticklabels at=edge bottom}},
+  width=0.9\linewidth, height=4.2cm, xmin=0, xmax=24, xtick={{0,4,...,24}},
+  every axis plot/.append style={{line width=0.5pt}}, legend style={{font=\footnotesize}}]
+\nextgroupplot[ylabel={{power [kW]}}, ymin=-200, ymax=80,
+  legend style={{at={{(0.5,1.03)}}, anchor=south, legend columns=-1}}]
+{background}\addplot[gray, name path=req] table[x=hour, y=req] {{\communityday}};
+\addlegendentry{{requested}}
+\addplot[blue, name path=del] table[x=hour, y=del] {{\communityday}};
+\addlegendentry{{delivered (community)}}
+\addplot[red, draw=none] fill between[of=req and del];
+\addlegendentry{{shortfall}}
+\nextgroupplot[ylabel={{SOC}}, xlabel={{hour of day}}, ymin=0, ymax=1, legend pos=north east]
+{background}\addplot[draw=none, name path=p10, forget plot] table[x=hour, y=p10] {{\communityday}};
+\addplot[draw=none, name path=p90, forget plot] table[x=hour, y=p90] {{\communityday}};
+\addplot[blue!20] fill between[of=p10 and p90];
+\addlegendentry{{members, 10--90\,\%}}
+\addplot[blue] table[x=hour, y=p50] {{\communityday}};
+\addlegendentry{{members, median}}
+\addplot[black, dashed] table[x=hour, y=virtual] {{\communityday}};
+\addlegendentry{{virtual battery}}
+\draw[gray, dotted] (axis cs:0,0.1) -- (axis cs:24,0.1);
+\draw[gray, dotted] (axis cs:0,0.9) -- (axis cs:24,0.9);
+\end{{groupplot}}
+\end{{tikzpicture}}
+"""
+
+
+def community_table(day: dict[str, object]) -> str:
+    def cols(m: dict[str, np.ndarray], k: int) -> str:
+        return (f"{'yes' if m['non_delivery'][k] else 'no'} & {m['undelivered_kwh'][k]:.0f} & "
+                f"{m['not_ready_s'][k] / 60:.0f} & {m['next_available_kw'][k]:.0f}")
+
+    body = "\n".join(
+        f"{lab} & {cols(day['metrics'], k)} & {cols(day['virtual_metrics'], k)} \\\\"
+        for k, lab in enumerate(LABELS)
+    )
+    head = r"failed & undel. & not ready & next $R$"
+    return rf"""\begin{{tabular}}{{lrrrrrrrr}}
+\toprule
+ & \multicolumn{{4}}{{c}}{{community (fixed shares)}} & \multicolumn{{4}}{{c}}{{virtual battery}} \\
+\cmidrule(lr){{2-5}}\cmidrule(lr){{6-9}}
+product & {head} & {head} \\
+\midrule
+{body}
+\bottomrule
+\end{{tabular}}
+"""
+
+
 def write_all(out: Path) -> list[Path]:
     frequency, battery, replay, metrics = synthetic_day()
+    day = community_day()
     (out / "data").mkdir(parents=True, exist_ok=True)
     np.savetxt(out / "data/fcr_day.dat", day_data(frequency, replay), fmt="%.5f",
                header="hour f req del soc", comments="")
+    np.savetxt(out / "data/community_day.dat", community_day_data(day), fmt="%.5f",
+               header="hour req del p10 p50 p90 virtual", comments="")
     files = {
         "fcr_response_curve.tex": response_curve(),
         "fcr_day.tex": day_figure(battery, metrics, "figures/data/fcr_day.dat"),
         "fcr_readiness.tex": readiness_figure(metrics),
         "fcr_metrics_table.tex": metrics_table(metrics),
+        "community_capability.tex": capability_figure(day["total"], day["pooled"]),
+        "community_day.tex": community_day_figure(day, "figures/data/community_day.dat"),
+        "community_metrics_table.tex": community_table(day),
     }
     header = "% Generated by src/fcr_community/paper_figures.py (fcr_community repo); do not edit.\n"
     for name, text in files.items():
         (out / name).write_text(header + text)
-    return [out / "data/fcr_day.dat", *(out / name for name in files)]
+    return [out / "data/fcr_day.dat", out / "data/community_day.dat", *(out / name for name in files)]
 
 
 if __name__ == "__main__":
