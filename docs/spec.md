@@ -33,7 +33,11 @@ non-delivery rate, with ΔV(1 %) between RL and FIX.
 2. **French FCR rules**: six 4-h products per day, symmetric offers, 1 MW
    minimum per provider offer, gate 08:00 D-1, results 08:30, capacity paid
    at the marginal price, energy at spot per 15 min, limited-energy reservoir
-   rules. Check which of these `fcr_bid_plan` already enforces.
+   rules. Check which of these `fcr_bid_plan` already enforces. Also report
+   an F2-style check next to non-delivery: RTE flags a deviation when the
+   response stays below the 20 s-filtered expected response for more than
+   25 % of 900 s after an event
+   ([Règles SSY V02, ch. 4, art. 4.L.3.2.2.2](https://www.services-rte.com/fr/la-bibliotheque.html)).
 3. **Community**: N participants (load, PV, battery), each sending a
    capability summary (P↑, P↓, E↑, E↓, availability); a coordinator adds them
    up; a reserve provider pools K communities until the 1 MW minimum holds.
@@ -141,7 +145,8 @@ This repo:
    battery; HVAC is future work.
 5. **Deadband**: g_FCR has a deadband parameter, default 0, following RTE's
    expected response ΔP = K·(50 − f) with K = R / 200 mHz
-   ([Règles SSY ch. 4, art. 4.G.2, annexed to CRE délibération 2024-44](https://www.cre.fr/fileadmin/Documents/Deliberations/import/240229_2024-44_approbation_regles_SSY_Regles.pdf)).
+   ([Règles SSY ch. 4, art. 4.G.2, annexed to CRE délibération 2024-44](https://www.cre.fr/fileadmin/Documents/Deliberations/import/240229_2024-44_approbation_regles_SSY_Regles.pdf);
+   unchanged in [V02, in force 1 January 2026](https://www.services-rte.com/fr/la-bibliotheque.html)).
    The ±10 mHz in
    [SOGL Annex V](https://www.legislation.gov.uk/eur/2017/1485/annex/V/adopted)
    is the maximum insensitivity plus deadband, not a required deadband;
@@ -165,8 +170,10 @@ This repo:
 7. **Community delivery** (study choice): fixed shares per product; each
    member's battery follows frequency locally with share_i·R and a saturated
    member is not covered by the others. The replay runs all members together,
-   so per-second reallocation (option B) can be added later; it needs RTE's
-   rules for aggregates checked first.
+   so per-second reallocation (option B) can be added later. RTE checks only
+   the aggregate response of a reserve entity
+   ([Règles SSY V02, ch. 4, art. 4.L.3.2.1](https://www.services-rte.com/fr/la-bibliotheque.html)), so B is allowed; fixed
+   shares stay as the conservative baseline.
 8. **Default shares**: proportional to each member's sustainable capacity
    c_i = q_i·min(P↑, P↓, E↑/15 min, E↓/15 min), recomputed at each product
    start; the replay also takes shares from the scheduler. Σ c_i is what
