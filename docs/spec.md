@@ -154,11 +154,25 @@ This repo:
    FCR power shortfall exceeds 1 % of R for at least 2 s in a row (RTE asks
    response to start within 2 s, Règles SSY 4.G.2). e^P is the power error
    over R (max and RMS); e^E is undelivered energy over R x product length (refinement proposal); not-ready
-   time is the time in a product when stored energy cannot hold full
-   activation for 15 min in both directions (a risk indicator: with
-   E/R = 1 h this band is only ~36-66 % SOC, so drift alone counts);
+   time is the time in a product when a full activation held for 15 min in
+   either direction would be a non-delivery (decision 9; a risk indicator:
+   with E/R = 1 h this band is only ~36-66 % SOC, so drift alone counts);
    recovery time runs from the product's last shortfall to the first step
    back in that band, possibly in a later product (NaN without a shortfall;
    flagged if the run ends first); next-product availability
    is the largest R the end-of-product energy and power limits support for
    15 min.
+7. **Community delivery** (study choice): fixed shares per product; each
+   member's battery follows frequency locally with share_i·R and a saturated
+   member is not covered by the others. The replay runs all members together,
+   so per-second reallocation (option B) can be added later; it needs RTE's
+   rules for aggregates checked first.
+8. **Default shares**: proportional to each member's sustainable capacity
+   c_i = q_i·min(P↑, P↓, E↑/15 min, E↓/15 min), recomputed at each product
+   start; the replay also takes shares from the scheduler. Σ c_i is what
+   these shares deliver; the summed P and E terms are an optimistic envelope.
+9. **Readiness** (study choice): a battery or community is ready when a full
+   activation held for 15 min would not be a non-delivery (decision 6): its
+   shortfall, Σ_i max(0, share_i·R − c_i) for a community, stays within
+   1 % of R. Requiring every member to hold its share made 50-member
+   communities nearly always "not ready" under ordinary drift.
