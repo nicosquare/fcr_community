@@ -34,7 +34,7 @@ non-delivery rate, with ΔV(1 %) between RL and FIX.
    minimum per provider offer, gate 08:00 D-1, results 08:30, capacity paid
    at the marginal price, energy at spot per 15 min, limited-energy reservoir
    rules. OEL already enforced the product shape, local-time blocks, gate
-   and market-volume cap; PR 3 adds whole-MW offers and RTE's F2/F4
+   and market-volume cap; OEL PR #70 adds whole-MW offers and RTE's F2/F4
    checks (decision 10).
 3. **Community**: N participants (load, PV, battery), each sending a
    capability summary (P↑, P↓, E↑, E↓, availability); a coordinator adds them
@@ -181,7 +181,7 @@ This repo:
    shortfall, Σ_i max(0, share_i·R − c_i) for a community, stays within
    1 % of R. Requiring every member to hold its share made 50-member
    communities nearly always "not ready" under ordinary drift.
-10. **French rules** (OEL PR 3): offers are whole MW, at least 1 MW
+10. **French rules** (OEL PR #70): offers are whole MW, at least 1 MW
     ([Règles SSY V02, ch. 4, art. 4.H.3.2](https://www.services-rte.com/fr/la-bibliotheque.html)):
     rounded down in fixed-share replays, an integer step inside the 08:00
     rolling bidder. RTE's F2 and F4 checks
