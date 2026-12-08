@@ -2,7 +2,7 @@ from pathlib import Path
 
 import numpy as np
 
-from fcr_community.paper_figures import DOWNSAMPLE_S, community_day, synthetic_day, write_all
+from fcr_community.paper_figures import DOWNSAMPLE_S, community_day, rules_day, synthetic_day, write_all
 
 
 def test_synthetic_day_fails_only_the_event_product() -> None:
@@ -26,3 +26,12 @@ def test_figures_are_written_with_downsampled_data(tmp_path: Path) -> None:
     assert "figures/data/fcr_day.dat" in day and day.count(r"\fill[red!10]") == 3  # one per panel
     community = np.loadtxt(tmp_path / "data/community_day.dat", skiprows=1)
     assert community.shape == (24 * 3600 // DOWNSAMPLE_S, 7)
+
+
+def test_rules_flag_only_the_depleted_community() -> None:
+    rules = rules_day(community_day())
+    assert rules["offers"].tolist() == [0.0] * 5 + [1000.0] * 6 + [2000.0]
+    assert [e.deviation for e in rules["events"]["community"]] == [False] * 4 + [True] * 3
+    assert not any(e.deviation for e in rules["events"]["virtual"])
+    held_f4 = [e for e in rules["events"]["held"] if e.check == "F4" and e.direction > 0]
+    assert held_f4 and not any(e.deviation for e in held_f4)  # a 10 s feed passes F4
