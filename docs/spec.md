@@ -54,11 +54,13 @@ All share the same scenarios, MPC model and allowed margins
 
 | ID | Role |
 |---|---|
-| SC | Self-consumption only, no FCR (cost of reserving) |
+| SC | Self-consumption only: the same planner with R = 0 (cost of reserving) |
 | NOM | FCR MPC, δ = 0 (diagnostic) |
 | FIX | FCR MPC, each fixed δ (main comparison) |
 | STAT | δ_b from a calibrated quantile model on z_b |
 | RL | δ_b = π_θ(z_b); start with a contextual bandit over the 6 margins, move to RL only if later-product effects (SOC, recovery) matter |
+| ROB | Planner with an activation budget Γ > 0 (robustness in the model) |
+| SAA | Planner over S > 1 scenarios with CVaR on shortfall (needs the generators) |
 | PI | Hindsight benchmark |
 
 Information rule: the D-1 decision uses only data available by 08:00 D-1.
@@ -137,8 +139,8 @@ This repo:
    [API portal](https://api-portal.netztransparenz.de/)). If confirmed,
    use it for validation and test years, which overlap the FCR auction era.
 2. **Venue**: decided with the EPITA host; the plan above stands until then.
-3. **MPC**: one pooled MPC over participant capability summaries, extending
-   the existing robust FCR bidder; local MPCs are future work.
+3. **MPC**: one pooled MPC for the community (decision 11 replaces
+   "extending the robust FCR bidder"); local MPCs are future work.
 4. **Assets**: load + PV + battery per participant, optionally one shared
    battery; HVAC is future work.
 5. **Deadband**: g_FCR has a deadband parameter, default 0, following RTE's
@@ -197,3 +199,21 @@ This repo:
     0.8 < K_est/K_th < 1.2 is skipped (the replay's gain is exact). F4 is
     kept although the replay responds instantly, so latency (centralised
     frequency every 10 s, art. 4.S.5.1) can be tested.
+11. **Planner** (2026-12-09): a per-member linear program, new in OEL
+    `control/`, instead of extending the robust FCR bidder. That bidder
+    models one battery trading day-ahead energy, takes minutes per day on
+    one thread, and on one pooled battery it is the optimistic virtual
+    battery of decision 7; it stays as the single-battery reference.
+    Variables per member and 15 min: charge, discharge, import, export;
+    per member and product: reserve r_i,b with R_b = Σ_i r_i,b (shares
+    r_i,b / R_b). Constraints: baseline ± r_i,b within power limits;
+    energy holds r_i,b for 15 min both ways (RTE limited-energy rule).
+    Uncertainty is an option of the same code: S = 1, Γ = 0 is
+    deterministic (NOM, FIX, STAT, RL add the margin δ); Γ > 0 bounds
+    cumulative activation (by time t at most min(Γ, t)·max committed
+    r_i/η_d drained, mirror for filling; linear, more conservative than
+    the robust bidder's exact form) for ROB; S > 1 scenarios with a
+    shared first stage (R_b, shares) and CVaR on shortfall for SAA. All
+    controllers are evaluated the same way on held-out real frequency,
+    load, PV and prices. Build order: S = 1 with the Γ option first; SAA
+    once the generators exist.
