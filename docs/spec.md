@@ -217,3 +217,21 @@ This repo:
     controllers are evaluated the same way on held-out real frequency,
     load, PV and prices. Build order: S = 1 with the Γ option first; SAA
     once the generators exist.
+12. **Value** (2026-12-09): retail prices, netted over the community.
+    Net import in each 15 min is max(0, Σ load − Σ PV − Σ battery), export
+    the mirror (perfect internal sharing, as ACC's default dynamic
+    allocation key). Objective: FCR revenue (accepted R_b × capacity
+    price) − import price × import + export price × export; activation
+    energy passes through the same meters. Import at the residential
+    regulated tariff from 1 Aug 2026, 6 kVA, TTC: Base 0.2001 €/kWh,
+    HP/HC 0.2142 / 0.1589 €/kWh
+    ([decision of 29 July 2026](https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000054569470),
+    [CRE 2026-147](https://www.cre.fr/fileadmin/Documents/Deliberations/2026/260715_2026-147_TRVE.pdf),
+    [TTC grid](https://eslannemezan.fr/wp-content/uploads/2026/08/TRV-ELEC-PARTICULIERS-TTC-AFFICHAGE-01-08-2026.pdf)).
+    Export at the surplus feed-in price for ≤ 9 kWc, 0.011 €/kWh when the
+    spot price is ≥ 0, no investment premium, from 5 June 2026
+    ([order of 1 June 2026](https://legifrance.gouv.fr/jorf/id/JORFTEXT000054190669),
+    [CRE 2026-92](https://www.cre.fr/fileadmin/Documents/Deliberations/2026/290426_2026-92_Avis_S21.pdf));
+    0.04 €/kWh for older contracts as a sensitivity. Base is the main case
+    and HP/HC a variant (HC hours are a site parameter); spot prices for
+    import and export are a later sensitivity.
