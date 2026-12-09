@@ -242,3 +242,29 @@ This repo:
     4 c€/kWh for older contracts as a sensitivity. Base is the main case
     and HP/HC a variant (HC hours are a site parameter); spot prices are a
     later sensitivity.
+13. **Load and PV** (2026-12-09): load from Enedis fictitious residential
+    curves (GAN output trained on meter data, experimental, Licence
+    Ouverte 2.0; 30 min, mean power in W, 1 Nov 2023 – 29 Oct 2024):
+    RES1 3–6 kVA (Base, 500 curves) is the main case, RES2 3–6 kVA
+    (HP/HC, 500 curves) the variant
+    (median 2020 and 3576 kWh/yr; curve sums match the published annual
+    kWh, checked 2026-12-09)
+    ([RES1 3–6](https://opendata.enedis.fr/data-fair/api/v1/datasets/3ket93wc3f10d6z-rym-eyn6),
+    [RES2 3–6](https://opendata.enedis.fr/data-fair/api/v1/datasets/abqtc7nb39rpdemk0pm3ssbx),
+    [per-curve annual kWh and ratios](https://opendata.enedis.fr/data-fair/api/v1/datasets/7qfw76boszg70pojeei4tvti)).
+    Each member draws one curve, mapped onto the simulated date by week of
+    year and weekday and held constant over each pair of 15-min steps.
+    With one load year, training, validation and test are split by
+    household (each curve in one set only). Tag `synthetic-calibrated`.
+    PV from PVGIS hourly `seriescalc` (v5.3, SARAH3/ERA5, years
+    2005–2023) at one site, Lyon (45.76° N, 4.84° E), 35° tilt, south,
+    14 % losses: 1285 kWh/kWc in 2023
+    ([PVGIS API](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en)).
+    Other years: 1257 (2005), 1270 (2014). Hourly values are stamped
+    HH:10 UTC and are shifted to local time before interpolation.
+    Same year as the simulated date when available, else a fixed map onto
+    2005–2023; interpolated to 15 min; per-member kWc ≤ 9 (decision 12),
+    orientation a parameter. Tag `observed-derived`. Limitation: load,
+    PV, frequency (2011–2020) and prices come from different years, so
+    weather correlation between load and PV is lost; one sensitivity
+    keeps load and PV in the same months (Nov–Dec 2023).
