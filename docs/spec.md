@@ -268,3 +268,23 @@ This repo:
     PV, frequency (2011–2020) and prices come from different years, so
     weather correlation between load and PV is lost; one sensitivity
     keeps load and PV in the same months (Nov–Dec 2023).
+14. **Forecasts** (2026-12-09): the planner runs once a day at 08:00 D-1,
+    in 15-min steps, from 08:00 D-1 to the end of D. It submits the six
+    offers R_b for D and re-plans the rest of D-1 with D-1's offers fixed,
+    so the battery state at 00:00 D comes out of the plan (as in OEL's
+    rolling 08:00 bidder). Only data available by 08:00 D-1 is used.
+    Load per member: that household's average over its last 4 same
+    weekdays, per 15 min; the first 4 weeks of the load year are not used
+    for testing. PV: average of the other PVGIS years (2005–2023, the
+    simulated year excluded), same hour, ±7 days; weaker than a weather
+    forecast, so PV error is overstated (conservative). FCR capacity price:
+    each block's price from the latest results known at 08:00 D-1 (day
+    D-1's auction, published 08:30 D-2); the community is a price-taker
+    and bids 0 €/MW, so the forecast only sets how much R to offer; price
+    data source still to decide. Retail and export prices are known
+    (decision 12). Frequency is not forecast: the plan assumes zero net
+    activation; Γ (ROB) or scenarios (SAA) cover deviations (decision 11).
+    SAA scenarios use forecast errors from training households and years
+    only. Diagnostic: FIX with perfect load and PV (frequency still
+    unknown), on the test set, splits the gap to PI into frequency and
+    forecast parts; not a controller in the comparison.
