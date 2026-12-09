@@ -75,7 +75,7 @@ Settlement: 15 min.
 
 From the proposal, provisional:
 
-- Communities of 20, 50 (main) and 100 participants; pooled community
+- Communities of 10, 50 (main) and 100 participants (decision 16); pooled community
   capacities of 0.25, 0.5 and 1 MW.
 - Validation: 180 days x 3 communities. Test: 365 unseen days x 5
   communities. Training: simulation only, 5-10 seeds.
@@ -288,3 +288,50 @@ This repo:
     only. Diagnostic: FIX with perfect load and PV (frequency still
     unknown), on the test set, splits the gap to PI into frequency and
     forecast parts; not a controller in the comparison.
+15. **FCR price data** (2026-12-09): French settlement capacity price per
+    4-h block from the FCR Cooperation results on regelleistung.net
+    (daily from 1 Jul 2020, six blocks; column `FR_…` in 2020 and
+    `FRANCE_SETTLEMENTCAPACITY_PRICE_[EUR/MW]` later), in EUR per MW per
+    product duration ("the same settlement price per MW and per duration
+    of product delivery (usually 4 hours)",
+    [ENTSO-E FCR](https://www.entsoe.eu/network_codes/eb/fcr/);
+    [results download](https://www.regelleistung.net/apps/cpp-publisher/api/v1/download/tenders/resultsoverview?date=2024-06-01&exportFormat=xlsx&market=CAPACITY&productTypes=FCR)).
+    Licence unclear (the [imprint](https://www.regelleistung.net/en-us/Imprint)
+    requires written permission to reproduce site content): a script
+    downloads it into `data/`; raw prices are never committed nor put in
+    `paper/`, only derived results (revenue, price statistics) with the
+    source cited. Every data source of the study gets a download script so
+    the data can be rebuilt. Main years Nov 2023 – Oct 2024, the same dates
+    as the load (decision 13); 2020–2026 as a price-level sensitivity.
+    Forecast for D: D-1's row (decision 14). Intended main source once
+    checked: RTE data portal `balancing_capacity` v5, resource
+    `procured_reserves` (reuse allowed with the source cited,
+    [CGU art. 9](https://data.rte-france.com/cgu)); on 2026-12-09 the
+    resource exists but returns HTTP 503, so fields, units and history
+    are unchecked. Credentials in `.env` (gitignored): `RTE_CLIENT_ID`,
+    `RTE_CLIENT_SECRET`.
+16. **Community composition** (2026-12-09): main case, every member has
+    load, PV and a battery (decision 4); sensitivity: a mixed community
+    where 20 % have PV and a battery and the rest are load-only (17.6 % of
+    new PV ≤ 36 kVA had storage in Q3 2026, 14–19 % over the last four
+    quarters, from 3 % in Q1 2025,
+    [Enedis connections by attribute](https://opendata.enedis.fr/datasets/evol_parc_trimestre_modalite),
+    `stockage_existence`, computed 2026-12-09). PV per member 3, 6 or 9 kWc
+    with equal chance (mean 6.0; new PV ≤ 36 kVA with storage averaged
+    5.84–6.04 kWc per quarter since Q1 2025, same dataset; ≤ 9 kWc keeps
+    the export tariff of decision 12). Battery 5, 10 or 15 kWh with equal
+    chance, power C/2 capped at 6 kW (2.5, 5, 6 kW; mean 10 kWh, 4.5 kW).
+    No French battery sizes were found; German figures bracket the mean:
+    8.5 kWh per new solar home battery in 2024
+    ([BSW-Solar](https://www.solarwirtschaft.de/datawall/uploads/2025/10/BSW-Solar_Faktenblatt_Stromspeicher.pdf)),
+    about 11.1 kWh and 5.5 kW per new system ≤ 30 kW in 2025 (computed
+    from the register totals reported by
+    [pv magazine](https://www.pv-magazine.de/2026/01/06/weniger-neue-batteriespeicher-2025-installiert-aber-mit-mehr-kapazitaet/));
+    both read through summaries, not the originals. Efficiency and SOC
+    limits keep the current values (0.95 each way, 10–90 %) until sourced.
+    Sizes 10, 50 (main) and 100 members: French collective
+    self-consumption operations average 11.4 participants (29,757 in 2,620
+    operations, Q3 2026,
+    [Enedis ACC](https://opendata.enedis.fr/datasets/autoconsommation-collective-maille-enedis)).
+    One 50-member community offers roughly 200 kW, so a provider pools
+    about five to reach 1 MW (item 3).
