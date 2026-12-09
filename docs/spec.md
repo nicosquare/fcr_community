@@ -231,9 +231,12 @@ This repo:
     14.79 / 10.18 imported, 4.96 / 2.72 shared
     ([CRE 2026-147, annex B](https://www.cre.fr/fileadmin/Documents/Deliberations/2026/260715_2026-147_TRVE_Annexe_B.pdf),
     set by the [decision of 29 July 2026](https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000054569470);
-    taxes on shared flows not checked). Export at 1.1 c€/kWh for
-    ≤ 9 kWc, paid when the spot price is ≥ 0, no investment premium, from
-    5 June 2026
+    taxes on shared flows not checked). Export at 1.1 c€/kWh HT for
+    ≤ 9 kWc (surplus sale only), on injection net of individual and
+    collective self-consumption, indexed 2 %/yr at each contract
+    anniversary (constant within a study year), from 5 June 2026 (order
+    art. 8, read 2026-12-09); paid only when the spot price is ≥ 0
+    according to CRE 2026-92, not found in art. 8
     ([order of 1 June 2026](https://legifrance.gouv.fr/jorf/id/JORFTEXT000054190669),
     [CRE 2026-92](https://www.cre.fr/fileadmin/Documents/Deliberations/2026/290426_2026-92_Avis_S21.pdf));
     4 c€/kWh for older contracts as a sensitivity. Base is the main case
