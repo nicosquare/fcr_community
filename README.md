@@ -16,4 +16,17 @@ uv sync --all-groups
 uv run pytest
 ```
 
+## Data
+
+Inputs live in `data/` (gitignored, never committed). Rebuild them with:
+
+```bash
+uv run fcr-download                    # FCR prices, PVGIS, Enedis; checks frequency
+uv run fcr-download --source rte       # needs RTE keys: copy .env.example to .env
+```
+
+TransnetBW frequency is copyrighted and has to be downloaded by hand; the
+command prints the steps. Sources, licences and periods are in
+`docs/spec.md` (decisions 1, 13, 15).
+
 To use a newer OEL, update the submodule (`git -C oel pull origin main`) and commit the new pointer.

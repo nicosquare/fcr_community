@@ -11,6 +11,9 @@ requires-python = ">=3.12,<3.13"
 license = { file = "LICENSE" }
 dependencies = ["open-energy-lab"]
 
+[project.scripts]
+fcr-download = "fcr_community.download:main"
+
 [dependency-groups]
 dev = ["pytest>=8.4,<9"]
 notebook = [
