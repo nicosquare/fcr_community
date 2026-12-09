@@ -86,26 +86,34 @@ STAT/PI first, then RL.
 
 ## Code split
 
-OEL (`oel/`, branch per feature, one PR each, tested); component PRs (frequency
-response, community, margin policies, generators) also add a short
-walkthrough notebook under `oel/examples/` on synthetic data only:
+Decision 17. OEL (`oel/`, branch per feature, one PR each, tested on
+synthetic fixtures; component PRs add a walkthrough notebook under
+`oel/examples/` on synthetic data only):
 
-- `simulator/fcr_frequency.py`: g_FCR, fast-response replay with SOC,
-  delivery metrics.
-- French product rules on top of `fcr_bid_plan` (6 x 4 h, 1 MW pooled
-  minimum, gate time).
-- `simulator/community.py`: participants, capability summaries, pooling.
-- Margin policy interface in `control/`, with FIX and STAT; the MPC is an
-  extension of `robust_fcr_bidding` to a pooled community envelope.
+- Done: `simulator/fcr_frequency.py` (g_FCR, replay, delivery metrics),
+  `simulator/community.py` (capabilities, pooling, `offer_kw`),
+  `simulator/fcr_performance.py` (F2/F4), integer offers in the 08:00 bidder.
+- Data adapters: `core/credentials.py` (`read_credentials`),
+  `market/fcr_prices.py` (FCR Cooperation results, RTE procured reserves),
+  `weather/pvgis_series.py` (PVGIS actual years), `demand/enedis.py`
+  (Enedis fictitious curves and tables). Credentials and output paths are
+  arguments; OEL never reads a `.env` or writes inside `oel/`.
+- Planner: `control/community_mpc.py` (decisions 11 and 14), deterministic
+  and Γ first, scenarios (SAA) later; margin policies FIX and STAT.
 - Generators for frequency, unavailability and forecast errors.
 
 This repo:
 
-- `configs/`: communities, data periods, seeds, margin grid.
-- `data/` (gitignored): TransnetBW frequency, never committed or
-  redistributed (TransnetBW keeps the copyright).
-- `src/fcr_community/`: Enedis and frequency data preparation, RL training,
-  evaluation runs, bootstrap and figures.
+- `src/fcr_community/download.py` and `uv run fcr-download [--source …]`:
+  every data source rebuilt into `data/` with a provenance note; RTE keys
+  from the environment or `.env` through `read_credentials`;
+  `.env.example` lists the names only.
+- `src/fcr_community/forecasts.py` (decision 14), `community.py` (member
+  draws and household split, decision 16), RL training, evaluation runs,
+  bootstrap and figures.
+- `configs/`: community sizes, seeds, margin grid, data periods.
+- `data/` (gitignored): downloaded inputs, never committed; TransnetBW and
+  regelleistung.net data are not redistributed.
 - Data provenance tags on every input: `observed`, `observed-derived`,
   `synthetic-calibrated`, `synthetic-stress`, `private/anonymized`.
 
@@ -335,3 +343,13 @@ This repo:
     [Enedis ACC](https://opendata.enedis.fr/datasets/autoconsommation-collective-maille-enedis)).
     One 50-member community offers roughly 200 kW, so a provider pools
     about five to reach 1 MW (item 3).
+17. **Code layout** (2026-12-09): reusable adapters and the planner in OEL,
+    study-specific forecasts, member draws, configs and runs here (see
+    Code split). Bridge for credentials: OEL library functions take keys as
+    arguments; `open_energy_lab.core.credentials.read_credentials(keys)`
+    resolves them in the calling project (exported values first, then its
+    `.env`, unrelated keys ignored, values never echoed). OEL's existing
+    RTE example keeps its own stricter reader (an allowlist with tests).
+    Every source has a download command so `data/` can be rebuilt. Order:
+    OEL data adapters, study download command, OEL planner, then
+    forecasts, member draws and the first SC/NOM/FIX runs.
