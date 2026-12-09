@@ -1,8 +1,8 @@
 """pgfplots figures for the working document (paper/figures), from synthetic scenarios.
 
 Usage: ``uv run python -m fcr_community.paper_figures [paper/figures]``.
-The scenarios match the OEL walkthroughs examples/fcr_frequency_response and
-examples/fcr_community.
+The scenarios match the OEL walkthroughs examples/fcr_frequency_response,
+examples/fcr_community and examples/fcr_product_rules.
 """
 
 from __future__ import annotations
@@ -13,9 +13,12 @@ from pathlib import Path
 import numpy as np
 
 from open_energy_lab.simulator.community import (
-    MIN_OFFER_KW, aggregate, capability_summary, replay_community,
+    MIN_OFFER_KW, aggregate, capability_summary, offer_kw, replay_community,
 )
 from open_energy_lab.simulator.fcr_frequency import delivery_metrics, fcr_activation, replay_fcr
+from open_energy_lab.simulator.fcr_performance import (
+    F2_WINDOW_S, FILTER_TIME_CONSTANT_S, PerformanceEvent, performance_events,
+)
 from open_energy_lab.simulator.scenario import BatteryComponent
 
 R_KW = 1000.0
@@ -334,14 +337,130 @@ product & {head} & {head} \\
 """
 
 
+def rules_day(day: dict[str, object]) -> dict[str, object]:
+    """Product rules walkthrough: whole-MW offers and RTE's F2/F4 checks on the community day."""
+
+    committable = np.cumsum([
+        0.9 * float(aggregate(capability_summary(c, stored_kwh=_stored(c)))["sustainable_kw"])
+        for c in (make_community(seed=s) for s in range(1, 13))
+    ])
+    frequency = synthetic_frequency()
+    activation = fcr_activation(frequency)
+    r_kw = day["r_kw"]
+    responses = {
+        "community": r_kw * activation + day["replay"].error_kw,
+        "virtual": r_kw * activation + day["virtual_replay"].error_kw,
+    }
+    held = np.repeat(activation[::10], 10)[: activation.size]  # centralised frequency every 10 s
+    held_replay = replay_community(
+        held, dt_s=1.0, batteries=day["community"], shares=None,
+        capacity_kw=r_kw, product_steps=PRODUCT_STEPS,
+    )
+    held_response = r_kw * held + held_replay.error_kw
+    events = {name: performance_events(frequency, r, r_kw, dt_s=1.0) for name, r in responses.items()}
+    events["held"] = performance_events(frequency, held_response, r_kw, dt_s=1.0)
+    events["held_q1"] = performance_events(frequency, held_response, r_kw, dt_s=1.0, quantisation_kw=0.01 * r_kw)
+    return {
+        "committable": committable, "offers": offer_kw(committable), "activation": activation,
+        "r_kw": r_kw, "responses": responses, "events": events,
+    }
+
+
+def offer_figure(committable: np.ndarray, offers: np.ndarray) -> str:
+    cont = " ".join(f"({k},{v:.1f})" for k, v in enumerate(committable, 1))
+    whole = " ".join(f"({k},{v:.1f})" for k, v in enumerate(offers, 1))
+    return rf"""\begin{{tikzpicture}}
+\begin{{axis}}[width=0.75\linewidth, height=4.5cm, ybar, bar width=9pt, bar shift=0pt,
+  ymin=0, xmin=0.4, xmax={committable.size + 0.6}, xtick={{1,...,{committable.size}}},
+  xlabel={{communities pooled $K$}}, ylabel={{kW}}, legend pos=north west,
+  legend style={{font=\footnotesize}}]
+\addplot[fill=gray!40, draw=none] coordinates {{{cont}}};
+\addlegendentry{{$0.9\sum c$ (continuous)}}
+\addplot[fill=green!50!black, draw=none] coordinates {{{whole}}};
+\addlegendentry{{offer (whole MW)}}
+\end{{axis}}
+\end{{tikzpicture}}
+"""
+
+
+def _first_f2_deviation(events: list[PerformanceEvent]) -> PerformanceEvent:
+    return next(e for e in events if e.check == "F2" and e.case == 2 and e.deviation)
+
+
+def envelope_data(rules: dict[str, object]) -> np.ndarray:
+    event = _first_f2_deviation(rules["events"]["community"])
+    t0, steps = round(event.t0_s), round(F2_WINDOW_S)
+    window = slice(t0, t0 + steps + 1)
+    a, r_kw = rules["activation"], rules["r_kw"]
+    expected = r_kw * (a[window] - a[t0])
+    filtered, y = np.empty_like(expected), 0.0
+    alpha = 1.0 - np.exp(-1.0 / FILTER_TIME_CONSTANT_S)
+    for i, x in enumerate(expected):
+        filtered[i] = y = y + alpha * (x - y)
+    measured = {k: v[window] - v[t0] for k, v in rules["responses"].items()}
+    every = 3  # 301 points per series
+    return np.column_stack([
+        np.arange(steps + 1), np.minimum(expected, filtered), np.maximum(expected, filtered),
+        measured["community"], measured["virtual"],
+    ])[::every]
+
+
+def envelope_figure(data_path: str) -> str:
+    return rf"""\pgfplotstableread{{{data_path}}}\ftwoenvelope
+\begin{{tikzpicture}}
+\begin{{axis}}[width=0.9\linewidth, height=5cm, xmin=0, xmax=900, xlabel={{s after $t_0$}},
+  ylabel={{change from $t_0$ [kW]}}, every axis plot/.append style={{line width=0.5pt}},
+  legend style={{font=\footnotesize, at={{(0.5,1.03)}}, anchor=south, legend columns=-1}}]
+\addplot[draw=none, name path=lo, forget plot] table[x=t, y=lo] {{\ftwoenvelope}};
+\addplot[draw=none, name path=hi, forget plot] table[x=t, y=hi] {{\ftwoenvelope}};
+\addplot[green!50!black, fill opacity=0.3] fill between[of=lo and hi];
+\addlegendentry{{envelope}}
+\addplot[black] table[x=t, y=virtual] {{\ftwoenvelope}};
+\addlegendentry{{virtual battery}}
+\addplot[blue] table[x=t, y=community] {{\ftwoenvelope}};
+\addlegendentry{{community}}
+\end{{axis}}
+\end{{tikzpicture}}
+"""
+
+
+def _clock(seconds: float) -> str:
+    return f"{int(seconds // 3600):02d}:{int(seconds % 3600 // 60):02d}"
+
+
+def performance_table(rules: dict[str, object]) -> str:
+    ev = rules["events"]
+    rows = []
+    for row in zip(ev["community"], ev["virtual"], ev["held"], ev["held_q1"], strict=True):
+        e = row[0]
+        cells = " & ".join(
+            (r"\textbf{%.0f}" if x.deviation else "%.0f") % (100 * x.outside_share) for x in row
+        )
+        rows.append(f"{_clock(e.t0_s)} & {e.check} & {e.case} & {'drop' if e.direction > 0 else 'rise'} & {cells} \\\\")
+    body = "\n".join(rows)
+    return rf"""\begin{{tabular}}{{lllrrrrr}}
+\toprule
+ & & & & \multicolumn{{2}}{{c}}{{frequency at 1~s}} & \multicolumn{{2}}{{c}}{{community, held 10~s}} \\
+\cmidrule(lr){{5-6}}\cmidrule(lr){{7-8}}
+$t_0$ & check & case & $f$ & community & virtual & $q=0$ & $q=1\,\%R$ \\
+\midrule
+{body}
+\bottomrule
+\end{{tabular}}
+"""
+
+
 def write_all(out: Path) -> list[Path]:
     frequency, battery, replay, metrics = synthetic_day()
     day = community_day()
+    rules = rules_day(day)
     (out / "data").mkdir(parents=True, exist_ok=True)
     np.savetxt(out / "data/fcr_day.dat", day_data(frequency, replay), fmt="%.5f",
                header="hour f req del soc", comments="")
     np.savetxt(out / "data/community_day.dat", community_day_data(day), fmt="%.5f",
                header="hour req del p10 p50 p90 virtual", comments="")
+    np.savetxt(out / "data/f2_envelope.dat", envelope_data(rules), fmt="%.3f",
+               header="t lo hi community virtual", comments="")
     files = {
         "fcr_response_curve.tex": response_curve(),
         "fcr_day.tex": day_figure(battery, metrics, "figures/data/fcr_day.dat"),
@@ -350,11 +469,15 @@ def write_all(out: Path) -> list[Path]:
         "community_capability.tex": capability_figure(day["total"], day["pooled"]),
         "community_day.tex": community_day_figure(day, "figures/data/community_day.dat"),
         "community_metrics_table.tex": community_table(day),
+        "rules_offers.tex": offer_figure(rules["committable"], rules["offers"]),
+        "rules_f2_envelope.tex": envelope_figure("figures/data/f2_envelope.dat"),
+        "rules_performance_table.tex": performance_table(rules),
     }
     header = "% Generated by src/fcr_community/paper_figures.py (fcr_community repo); do not edit.\n"
     for name, text in files.items():
         (out / name).write_text(header + text)
-    return [out / "data/fcr_day.dat", out / "data/community_day.dat", *(out / name for name in files)]
+    data = ["fcr_day.dat", "community_day.dat", "f2_envelope.dat"]
+    return [*(out / "data" / name for name in data), *(out / name for name in files)]
 
 
 if __name__ == "__main__":

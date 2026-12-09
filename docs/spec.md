@@ -33,11 +33,9 @@ non-delivery rate, with ΔV(1 %) between RL and FIX.
 2. **French FCR rules**: six 4-h products per day, symmetric offers, 1 MW
    minimum per provider offer, gate 08:00 D-1, results 08:30, capacity paid
    at the marginal price, energy at spot per 15 min, limited-energy reservoir
-   rules. Check which of these `fcr_bid_plan` already enforces. Also report
-   an F2-style check next to non-delivery: RTE flags a deviation when the
-   response stays below the 20 s-filtered expected response for more than
-   25 % of 900 s after an event
-   ([Règles SSY V02, ch. 4, art. 4.L.3.2.2.2](https://www.services-rte.com/fr/la-bibliotheque.html)).
+   rules. OEL already enforced the product shape, local-time blocks, gate
+   and market-volume cap; OEL PR #70 adds whole-MW offers and RTE's F2/F4
+   checks (decision 10).
 3. **Community**: N participants (load, PV, battery), each sending a
    capability summary (P↑, P↓, E↑, E↓, availability); a coordinator adds them
    up; a reserve provider pools K communities until the 1 MW minimum holds.
@@ -183,3 +181,19 @@ This repo:
    shortfall, Σ_i max(0, share_i·R − c_i) for a community, stays within
    1 % of R. Requiring every member to hold its share made 50-member
    communities nearly always "not ready" under ordinary drift.
+10. **French rules** (OEL PR #70): offers are whole MW, at least 1 MW
+    ([Règles SSY V02, ch. 4, art. 4.H.3.2](https://www.services-rte.com/fr/la-bibliotheque.html)):
+    rounded down in fixed-share replays, an integer step inside the 08:00
+    rolling bidder. RTE's F2 and F4 checks
+    ([art. 4.L.3.2.2](https://www.services-rte.com/fr/la-bibliotheque.html))
+    run on every replay next to non-delivery: expected change from t0
+    R·(a(t) − a(t0)), envelope with its 20 s first-order filter, deviation
+    when outside minus q for more than 25 % of the window. F4: variations
+    of more than 35 mHz within 10 s, 120 s window. F2: the same events
+    (case 1) and excursions of at least 50 mHz for 120 s from the last
+    50 Hz instant (case 2), 900 s window. Three deviations of one check in
+    12 rolling months are notified. q defaults to 0 (V02 leaves it to the
+    entity's metering) with 1 % of R as a sensitivity; the gain filter
+    0.8 < K_est/K_th < 1.2 is skipped (the replay's gain is exact). F4 is
+    kept although the replay responds instantly, so latency (centralised
+    frequency every 10 s, art. 4.S.5.1) can be tested.
