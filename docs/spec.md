@@ -374,8 +374,15 @@ This repo:
     drawn from the kept days, and the kept share per year is reported.
     Filling every gap (B) is rejected because long gaps would become calm
     frequency and bias SOC and shortfall low; dropping any day with a NaN
-    (C) is kept as a sensitivity. N and the implausibility rule are set
-    from a screen of the ten years. The rule must keep the real system
-    split of 8 Jan 2021 (North-West area down to 49.74 Hz, preliminary
+    (C) is kept as a sensitivity. Set from a screen of the ten years:
+    N = 5 min, and a reading is implausible when frequency moves more than
+    0.1 Hz in 1 s. Almost all missing data comes in blocks of hours to
+    weeks; N = 0 / 5 / 15 min keeps 2861 / 2936 / 2957 of 3287 full days,
+    so 5 min recovers most of what 15 min would with a third of the
+    interpolation. The 1 s step never exceeds 0.079 Hz in 2018-2021; steps
+    of 0.3-0.96 Hz with 2-8 s excursions beyond ±0.2 Hz in 2012-2017 are
+    glitches; the rule drops 86 days, all in 2012-2017. 2936 days kept
+    (89 %); 2015 keeps the fewest (263), mostly through long outages. The
+    rule keeps the real system split of 8 Jan 2021 (North-West area down to 49.74 Hz, preliminary
     figure in
     [ENTSO-E's 2nd update](https://www.entsoe.eu/news/2021/01/26/system-separation-in-the-continental-europe-synchronous-area-on-8-january-2021-2nd-update/)).
