@@ -45,15 +45,38 @@ the full account of the study; `docs/spec.md` stays the short decision record.
 
 - Explain the plan before acting; decisions one at a time, with a
   recommendation. Be concise.
-- Ask before every push. Small docs-only changes go straight to `main`;
-  code, config and behaviour changes go through a branch and PR.
+- Ask before every push, except feature branches (study or `oel/`): those may
+  be pushed without asking (standing OK, 2026-12-11), never `main` or a merge.
+  Small docs-only changes go straight to `main`; code, config and behaviour
+  changes go through a branch and PR.
 - Delete a branch only after `gh pr view N --json state,mergedAt` shows MERGED.
-- Shared server: at most 10 threads per optimizer run and at most 4
-  optimizer runs in parallel overall (other projects also solve here).
-  Long jobs run detached.
+- Shared server (this machine): at most 10 threads per optimizer run and
+  at most 4 optimizer runs in parallel overall (other projects also solve
+  here). Long jobs run detached; large experiments go to the cluster.
 - This repo is public: no restricted or private data, credentials or
   personal details. `data/`, `results/` and `paper/` stay untracked.
 - Cite a source (link) for every physical or market number in the spec.
+
+## Cluster (`ssh ciai-cpu-1`)
+
+Large experiments run on the reserved SLURM allocation reached by
+`ssh ciai-cpu-1` (node cn-06, 128 CPUs, 120 GB, time-limited job).
+
+- Project: `/nfs-stor/$USER/dev/fcr_community`. uv lives in
+  `/nfs-stor/$USER/software/bin`; its PATH entry, cache and Python installs
+  are set in `~/.cluster-storage-env`, which non-interactive
+  `ssh ciai-cpu-1 '<cmd>'` also loads (it runs bash, not zsh).
+- At most 32 one-thread solves at a time on the node.
+- One direction per kind, never edited on both sides:
+  - code: GitHub. Write it here, push a branch, then on the cluster
+    `git fetch && git switch <branch>`. No code edits on the cluster.
+  - data: `uv run fcr-download` on each side; TransnetBW copied by hand.
+  - results: produced on the cluster, pulled here with rsync (cluster to
+    here only); notebooks here read the local copy. Every run records the
+    study and `oel/` commits it ran on.
+- Background jobs there: `nohup … &` keeps an ssh session open; redirect
+  stdin from `/dev/null` and check with a pattern that cannot match the
+  checking command itself.
 
 ## Checks
 
