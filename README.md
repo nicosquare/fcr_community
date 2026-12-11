@@ -26,9 +26,9 @@ uv run fcr-download --source rte       # needs RTE keys: copy .env.example to .e
 ```
 
 TransnetBW frequency (Zenodo, about 2.8 GB) is copyrighted: never commit or
-share it. Zenodo refuses some hosts (403); then run
-`uv run fcr-download --source frequency` where it works and copy
-`data/frequency/` over. Sources, licences and periods are in
+share it. Zenodo refuses some hosts (403); then save the
+`<year>_cleansed.zip` files from https://zenodo.org/records/5105820 in a
+browser into `data/frequency/` and rerun the command to check their md5. Sources, licences and periods are in
 `docs/spec.md` (decisions 1, 13, 15).
 
 To use a newer OEL, update the submodule (`git -C oel pull origin main`) and commit the new pointer.

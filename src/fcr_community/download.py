@@ -14,8 +14,8 @@ Sources and defaults follow docs/spec.md decisions 1, 13 and 15:
 * ``frequency``: pre-processed TransnetBW 1-s frequency from Zenodo record
   5105820, the cleansed yearly zips 2012-2021 (about 2.8 GB), md5 checked.
   Copyright TransnetBW: kept local, never committed or redistributed.
-  Zenodo refuses some hosts (403); then download on one it accepts (the
-  cluster) and copy ``data/frequency`` over.
+  Zenodo refuses some hosts (403); then save the zips from the record page
+  in a browser into ``data/frequency`` and rerun to check their md5.
 
 Existing files are kept unless ``--force``. Each source folder gets a
 ``SOURCE.json`` with URLs, retrieval time and checksums.
@@ -142,8 +142,9 @@ def download_frequency(folder: Path, *, force: bool = False,
             entries = {e["key"]: e for e in json.load(response)["files"]}
     except urllib.error.HTTPError as error:
         if error.code == 403:
-            raise RuntimeError("Zenodo refuses this host; download on one it accepts "
-                               f"(the cluster) and copy {folder} here") from error
+            raise RuntimeError("Zenodo refuses this host; save the <year>_cleansed.zip "
+                               "files from https://zenodo.org/records/5105820 in a "
+                               f"browser into {folder} and rerun") from error
         raise
     files = {}
     for name in FREQUENCY_FILES:
