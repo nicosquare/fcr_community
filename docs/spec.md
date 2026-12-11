@@ -364,3 +364,18 @@ This repo:
     Every source has a download command so `data/` can be rebuilt. Order:
     OEL data adapters, study download command, OEL planner, then
     forecasts, member draws and the first SC/NOM/FIX runs.
+18. **Frequency gaps and bad readings** (2026-12-11): the cleansed Zenodo
+    files keep most missing and corrupted readings as NaN and leave further
+    cleaning to the user
+    ([record description](https://zenodo.org/records/5105820)). The unit is
+    the day, as the replay resamples whole days (decision 6): gaps of at
+    most N s are filled by linear interpolation; a day with a longer gap or
+    an implausible reading is dropped; train, validation and test days are
+    drawn from the kept days, and the kept share per year is reported.
+    Filling every gap (B) is rejected because long gaps would become calm
+    frequency and bias SOC and shortfall low; dropping any day with a NaN
+    (C) is kept as a sensitivity. N and the implausibility rule are set
+    from a screen of the ten years. The rule must keep the real system
+    split of 8 Jan 2021 (North-West area down to 49.74 Hz, preliminary
+    figure in
+    [ENTSO-E's 2nd update](https://www.entsoe.eu/news/2021/01/26/system-separation-in-the-continental-europe-synchronous-area-on-8-january-2021-2nd-update/)).
