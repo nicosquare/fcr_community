@@ -102,6 +102,11 @@ synthetic fixtures; component PRs add a walkthrough notebook under
 - Done (PR #74): planner `control/community_mpc.py` (decisions 11 and 14),
   deterministic and Γ, sparse LP solved by HiGHS primal simplex (about 5 s
   for 50 members over 40 h on one thread of an idle node).
+- Done (PR #75): `market/grid_frequency.py`, `read_transnetbw_frequency`
+  (one Zenodo yearly zip to a 1 s UTC series in Hz; NaN for missing
+  seconds and readings). 2012 starts on 31 Jan and 2021 ends on 31 Mar, so
+  2013-2020 are the full years. Gap handling and outlier screening are
+  still open. Loading one year takes about a minute and about 4.5 GB.
 - Next: scenarios (SAA); margin policies FIX and STAT.
 - Generators for frequency, unavailability and forecast errors.
 
