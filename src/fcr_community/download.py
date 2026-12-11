@@ -11,8 +11,11 @@ Sources and defaults follow docs/spec.md decisions 1, 13 and 15:
   1 kWc, every PVGIS-SARAH3 year 2005-2023.
 * ``enedis``: fictitious curves RES1 and RES2 ]3-6 kVA] and the
   characteristics table (Licence Ouverte 2.0).
-* ``frequency``: TransnetBW 1-s frequency cannot be fetched by script
-  (copyright; Zenodo refuses automated clients); prints the manual steps.
+* ``frequency``: pre-processed TransnetBW 1-s frequency from Zenodo record
+  5105820, the cleansed yearly zips 2012-2021 (about 2.8 GB), md5 checked.
+  Copyright TransnetBW: kept local, never committed or redistributed.
+  Zenodo refuses some hosts (403); then download on one it accepts (the
+  cluster) and copy ``data/frequency`` over.
 
 Existing files are kept unless ``--force``. Each source folder gets a
 ``SOURCE.json`` with URLs, retrieval time and checksums.
@@ -26,7 +29,11 @@ from datetime import UTC, date, datetime, timedelta
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import time
+from typing import BinaryIO
+import urllib.error
+import urllib.request
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -53,12 +60,8 @@ PVGIS_YEARS = range(2005, 2024)
 ENEDIS_CURVES = {"RES1_3-6kVA": "3ket93wc3f10d6z-rym-eyn6",
                  "RES2_3-6kVA": "abqtc7nb39rpdemk0pm3ssbx"}
 ENEDIS_CHARACTERISTICS = "7qfw76boszg70pojeei4tvti"
-FREQUENCY_STEPS = """\
-TransnetBW frequency (decision 1) is downloaded by hand and never redistributed:
-  1. Open https://zenodo.org/record/5105820 (pre-processed TransnetBW frequency,
-     via https://kit-iai-dracos.github.io/PGF_IAI/database/).
-  2. Download the yearly files and put them in {folder}.
-"""
+FREQUENCY_RECORD = "https://zenodo.org/api/records/5105820"
+FREQUENCY_FILES = tuple(f"{year}_cleansed.zip" for year in range(2012, 2022))
 SOURCES = ("fcr-prices", "rte", "pvgis", "enedis", "frequency")
 PARIS = ZoneInfo("Europe/Paris")
 
@@ -130,12 +133,37 @@ def download_enedis(folder: Path, *, force: bool = False,
                 url=ENEDIS_DATASETS_URL, files=files, note="Licence Ouverte 2.0")
 
 
-def check_frequency(folder: Path) -> bool:
-    present = folder.is_dir() and any(folder.iterdir())
-    print(f"frequency: {'files present in ' + str(folder) if present else 'missing'}")
-    if not present:
-        print(FREQUENCY_STEPS.format(folder=folder))
-    return present
+def download_frequency(folder: Path, *, force: bool = False,
+                       opener: Callable[[str], BinaryIO] | None = None) -> None:
+    """Stream the cleansed yearly zips to ``folder``, checking Zenodo's md5."""
+    open_url = opener or (lambda url: urllib.request.urlopen(url, timeout=60))
+    try:
+        with open_url(FREQUENCY_RECORD) as response:
+            entries = {e["key"]: e for e in json.load(response)["files"]["entries"].values()}
+    except urllib.error.HTTPError as error:
+        if error.code == 403:
+            raise RuntimeError("Zenodo refuses this host; download on one it accepts "
+                               f"(the cluster) and copy {folder} here") from error
+        raise
+    files = {}
+    for name in FREQUENCY_FILES:
+        entry, path = entries[name], folder / name
+        expected = entry["checksum"].removeprefix("md5:")
+        if force or not path.exists() or _file_hashes(path)[0] != expected:
+            print(f"frequency: {name} ({entry['size'] / 1e6:.0f} MB)")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            partial = path.with_name(name + ".part")
+            with open_url(entry["links"]["content"]) as response, partial.open("wb") as out:
+                shutil.copyfileobj(response, out, 1 << 20)
+            if _file_hashes(partial)[0] != expected:
+                partial.unlink()
+                raise ValueError(f"{name}: md5 differs from the Zenodo record")
+            partial.replace(path)
+        files[name] = _file_hashes(path)[1]
+    _provenance(folder, source="Kruse, Schaefer, Witthaut, Pre-Processed Power Grid "
+                "Frequency Time Series v3 (doi:10.5281/zenodo.5105820), TransnetBW",
+                url=FREQUENCY_RECORD, files=files,
+                note="copyright TransnetBW: never commit or redistribute; naive CET/CEST times")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -159,12 +187,9 @@ def main(argv: list[str] | None = None) -> int:
                                     force=args.force, env_file=args.env_file),
         "pvgis": lambda: download_pvgis(data / "pvgis", force=args.force),
         "enedis": lambda: download_enedis(data / "enedis", force=args.force),
+        "frequency": lambda: download_frequency(data / "frequency", force=args.force),
     }
     for source in chosen:
-        if source == "frequency":
-            if not check_frequency(data / "frequency"):
-                failed.append(source)
-            continue
         print(f"{source}: downloading")
         try:
             steps[source]()
@@ -190,6 +215,16 @@ def _write(path: Path, body: bytes) -> None:
 
 def _sha256(body: bytes) -> str:
     return hashlib.sha256(body).hexdigest()
+
+
+def _file_hashes(path: Path) -> tuple[str, str]:
+    """(md5, sha256) of a file read in chunks: the frequency zips are large."""
+    md5, sha256 = hashlib.md5(usedforsecurity=False), hashlib.sha256()
+    with path.open("rb") as file:
+        for chunk in iter(lambda: file.read(1 << 20), b""):
+            md5.update(chunk)
+            sha256.update(chunk)
+    return md5.hexdigest(), sha256.hexdigest()
 
 
 def _provenance(folder: Path, *, source: str, url: str, files: dict[str, str], note: str) -> None:

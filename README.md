@@ -21,12 +21,14 @@ uv run pytest
 Inputs live in `data/` (gitignored, never committed). Rebuild them with:
 
 ```bash
-uv run fcr-download                    # FCR prices, PVGIS, Enedis; checks frequency
+uv run fcr-download                    # FCR prices, PVGIS, Enedis, frequency
 uv run fcr-download --source rte       # needs RTE keys: copy .env.example to .env
 ```
 
-TransnetBW frequency is copyrighted and has to be downloaded by hand; the
-command prints the steps. Sources, licences and periods are in
+TransnetBW frequency (Zenodo, about 2.8 GB) is copyrighted: never commit or
+share it. Zenodo refuses some hosts (403); then run
+`uv run fcr-download --source frequency` where it works and copy
+`data/frequency/` over. Sources, licences and periods are in
 `docs/spec.md` (decisions 1, 13, 15).
 
 To use a newer OEL, update the submodule (`git -C oel pull origin main`) and commit the new pointer.

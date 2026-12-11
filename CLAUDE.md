@@ -70,7 +70,8 @@ Large experiments run on the reserved SLURM allocation reached by
 - One direction per kind, never edited on both sides:
   - code: GitHub. Write it here, push a branch, then on the cluster
     `git fetch && git switch <branch>`. No code edits on the cluster.
-  - data: `uv run fcr-download` on each side; TransnetBW copied by hand.
+  - data: `uv run fcr-download` on each side; Zenodo (TransnetBW frequency)
+    refuses this server, so download it on the cluster and rsync it here.
   - results: produced on the cluster, pulled here with rsync (cluster to
     here only); notebooks here read the local copy. Every run records the
     study and `oel/` commits it ran on.

@@ -1,10 +1,14 @@
 from datetime import date
+import hashlib
 import io
+import json
 import zipfile
 
 import pandas as pd
 
-from fcr_community.download import check_frequency, download_fcr_prices
+import pytest
+
+from fcr_community.download import FREQUENCY_FILES, download_fcr_prices, download_frequency
 
 
 def _workbook(price: float) -> bytes:
@@ -43,6 +47,34 @@ def test_fcr_prices_are_cached_per_day_and_tabulated(tmp_path):
     assert (tmp_path / "SOURCE.json").exists()
 
 
-def test_missing_frequency_prints_manual_steps(tmp_path, capsys):
-    assert check_frequency(tmp_path / "frequency") is False
-    assert "zenodo.org/record/5105820" in capsys.readouterr().out
+def _zenodo(bodies: dict[str, bytes], calls: list[str]):
+    entries = {name: {"key": name, "size": len(body),
+                      "checksum": "md5:" + hashlib.md5(body).hexdigest(),
+                      "links": {"content": f"https://z/{name}/content"}}
+               for name, body in bodies.items()}
+
+    def opener(url: str):
+        calls.append(url)
+        if url.startswith("https://z/"):
+            return io.BytesIO(bodies[url.split("/")[3]])
+        return io.BytesIO(json.dumps({"files": {"entries": entries}}).encode())
+    return opener
+
+
+def test_frequency_zips_are_md5_checked_and_cached(tmp_path):
+    bodies, calls = {name: name.encode() for name in FREQUENCY_FILES}, []
+    download_frequency(tmp_path, opener=_zenodo(bodies, calls))
+    download_frequency(tmp_path, opener=_zenodo(bodies, calls))
+
+    assert len(calls) == 2 + len(FREQUENCY_FILES)  # the second run only reads the record
+    assert (tmp_path / FREQUENCY_FILES[0]).read_bytes() == FREQUENCY_FILES[0].encode()
+    assert json.loads((tmp_path / "SOURCE.json").read_text())["sha256"].keys() == set(FREQUENCY_FILES)
+
+
+def test_frequency_download_with_a_wrong_md5_leaves_no_file(tmp_path):
+    bodies = {name: name.encode() for name in FREQUENCY_FILES}
+    opener = _zenodo(bodies, [])
+    bodies[FREQUENCY_FILES[0]] = b"corrupted"  # served body no longer matches the record
+    with pytest.raises(ValueError, match="md5"):
+        download_frequency(tmp_path, opener=opener)
+    assert not any(tmp_path.iterdir())
