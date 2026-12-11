@@ -93,13 +93,16 @@ synthetic fixtures; component PRs add a walkthrough notebook under
 - Done: `simulator/fcr_frequency.py` (g_FCR, replay, delivery metrics),
   `simulator/community.py` (capabilities, pooling, `offer_kw`),
   `simulator/fcr_performance.py` (F2/F4), integer offers in the 08:00 bidder.
-- Data adapters: `core/credentials.py` (`read_credentials`),
-  `market/fcr_prices.py` (FCR Cooperation results, RTE procured reserves),
-  `weather/pvgis_series.py` (PVGIS actual years), `demand/enedis.py`
-  (Enedis fictitious curves and tables). Credentials and output paths are
-  arguments; OEL never reads a `.env` or writes inside `oel/`.
-- Planner: `control/community_mpc.py` (decisions 11 and 14), deterministic
-  and Γ first, scenarios (SAA) later; margin policies FIX and STAT.
+- Done (PR #71, #73): data adapters `core/credentials.py`
+  (`read_credentials`), `market/fcr_prices.py` (FCR Cooperation results,
+  RTE procured reserves), `weather/pvgis_series.py` (PVGIS actual years),
+  `demand/enedis.py` (Enedis fictitious curves and tables). Credentials and
+  output paths are arguments; OEL never reads a `.env` or writes inside
+  `oel/`.
+- Done (PR #74): planner `control/community_mpc.py` (decisions 11 and 14),
+  deterministic and Γ, sparse LP solved by HiGHS primal simplex (about 5 s
+  for 50 members over 40 h on one thread of an idle node).
+- Next: scenarios (SAA); margin policies FIX and STAT.
 - Generators for frequency, unavailability and forecast errors.
 
 This repo:
