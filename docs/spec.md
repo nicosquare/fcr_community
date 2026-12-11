@@ -110,7 +110,9 @@ This repo:
 - `src/fcr_community/download.py` and `uv run fcr-download [--source …]`:
   every data source rebuilt into `data/` with a provenance note; RTE keys
   from the environment or `.env` through `read_credentials`;
-  `.env.example` lists the names only.
+  `.env.example` lists the names only. Frequency: the ten cleansed zips of
+  the Zenodo record, streamed and checked against its md5 (study PRs #6,
+  #7); on a 403, save them from the record page in a browser and rerun.
 - `src/fcr_community/forecasts.py` (decision 14), `community.py` (member
   draws and household split, decision 16), RL training, evaluation runs,
   bootstrap and figures.
@@ -133,13 +135,14 @@ This repo:
 ## Decisions (2026-12-06)
 
 1. **Frequency**: measured Continental Europe frequency at 1 s from
-   TransnetBW (2011-2020, via the
+   TransnetBW (2012-2021, cleansed yearly files of the v3 record, checked
+   2026-12-11; via the
    [KIT power-grid-frequency database](https://kit-iai-dracos.github.io/PGF_IAI/database/)),
    used locally only, tagged `observed`. TransnetBW keeps the copyright and
    allows republication on request
    ([Zenodo pre-processed frequency record](https://zenodo.org/record/5105820)); train, validation and test on
    separate years; synthetic stress blocks tagged `synthetic-stress`.
-   Caveat: these years precede the daily 4-h FCR auctions (mid-2020), so
+   Caveat: all but 2021 precede the daily 4-h FCR auctions (mid-2020), so
    test days pair recent prices with frequency from another year; report
    this as `observed-derived`. Newer source (checked 2026-12-06):
    [netztransparenz.de data in second resolution](https://www.netztransparenz.de/en/Balancing-Capacity/Balancing-Capacity-data/Data-in-second-resolution)
@@ -276,7 +279,7 @@ This repo:
     Same year as the simulated date when available, else a fixed map onto
     2005–2023; interpolated to 15 min; per-member kWc ≤ 9 (decision 12),
     orientation a parameter. Tag `observed-derived`. Limitation: load,
-    PV, frequency (2011–2020) and prices come from different years, so
+    PV, frequency (2012–2021) and prices come from different years, so
     weather correlation between load and PV is lost; one sensitivity
     keeps load and PV in the same months (Nov–Dec 2023).
 14. **Forecasts** (2026-12-09): the planner runs once a day at 08:00 D-1,
