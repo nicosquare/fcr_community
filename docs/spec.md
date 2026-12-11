@@ -381,7 +381,14 @@ This repo:
     so 5 min recovers most of what 15 min would with a third of the
     interpolation. The 1 s step never exceeds 0.079 Hz in 2018-2021; steps
     of 0.3-0.96 Hz with 2-8 s excursions beyond ±0.2 Hz in 2012-2017 are
-    glitches; the rule drops 86 days, all in 2012-2017. 2936 days kept
+    glitches; the rule drops 86 days, all in 2012-2017. Check of the fill
+    (artificial gaps cut into the clean days of 2018 and 2020, FCR
+    activation compared): over a 5-min gap the net energy error is about
+    half the true net energy (interpolation does not recover the gap), but
+    small for the battery: 95th percentile 25 R·s and maximum 78 R·s, i.e.
+    2.8 % and 8.7 % of the 15-min reserve (900 R·s). At 15 min these become
+    114 and 300 R·s (13 % and 33 %). The fill always removes a little
+    throughput, so losses are slightly underestimated. 2936 days kept
     (89 %); 2015 keeps the fewest (263), mostly through long outages. The
     rule keeps the real system split of 8 Jan 2021 (North-West area down to 49.74 Hz, preliminary
     figure in
