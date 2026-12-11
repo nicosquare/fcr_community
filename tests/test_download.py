@@ -48,16 +48,17 @@ def test_fcr_prices_are_cached_per_day_and_tabulated(tmp_path):
 
 
 def _zenodo(bodies: dict[str, bytes], calls: list[str]):
-    entries = {name: {"key": name, "size": len(body),
-                      "checksum": "md5:" + hashlib.md5(body).hexdigest(),
-                      "links": {"content": f"https://z/{name}/content"}}
-               for name, body in bodies.items()}
+    # shape of https://zenodo.org/api/records/5105820 (checked 2026-12-11)
+    entries = [{"key": name, "size": len(body),
+                "checksum": "md5:" + hashlib.md5(body).hexdigest(),
+                "links": {"self": f"https://z/{name}/content"}}
+               for name, body in bodies.items()]
 
     def opener(url: str):
         calls.append(url)
         if url.startswith("https://z/"):
             return io.BytesIO(bodies[url.split("/")[3]])
-        return io.BytesIO(json.dumps({"files": {"entries": entries}}).encode())
+        return io.BytesIO(json.dumps({"files": entries}).encode())
     return opener
 
 

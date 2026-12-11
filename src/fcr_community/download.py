@@ -139,7 +139,7 @@ def download_frequency(folder: Path, *, force: bool = False,
     open_url = opener or (lambda url: urllib.request.urlopen(url, timeout=60))
     try:
         with open_url(FREQUENCY_RECORD) as response:
-            entries = {e["key"]: e for e in json.load(response)["files"]["entries"].values()}
+            entries = {e["key"]: e for e in json.load(response)["files"]}
     except urllib.error.HTTPError as error:
         if error.code == 403:
             raise RuntimeError("Zenodo refuses this host; download on one it accepts "
@@ -153,7 +153,7 @@ def download_frequency(folder: Path, *, force: bool = False,
             print(f"frequency: {name} ({entry['size'] / 1e6:.0f} MB)")
             path.parent.mkdir(parents=True, exist_ok=True)
             partial = path.with_name(name + ".part")
-            with open_url(entry["links"]["content"]) as response, partial.open("wb") as out:
+            with open_url(entry["links"]["self"]) as response, partial.open("wb") as out:
                 shutil.copyfileobj(response, out, 1 << 20)
             if _file_hashes(partial)[0] != expected:
                 partial.unlink()
