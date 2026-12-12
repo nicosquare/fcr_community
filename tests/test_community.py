@@ -65,3 +65,9 @@ def test_a_23_hour_day_has_92_steps():
     index, load, pv_kw = member_series(members, _curves(), {2005: _pv(2005, 0.0)}, [date(2024, 3, 31)])
     assert len(index) == len(load) == len(pv_kw) == 92
     assert load[8, 0] == pytest.approx(7.060)  # local 03:00 on both days
+
+
+def test_sensitivity_values_reach_every_battery():
+    members = draw_members([str(i) for i in range(20)], 10, seed=0, efficiency=0.95, soc_limits=(0.1, 0.9))
+    assert {(m.battery.charge_efficiency, m.battery.discharge_efficiency, m.battery.min_soc,
+             m.battery.max_soc, m.battery.initial_soc) for m in members} == {(0.95, 0.95, 0.1, 0.9, 0.5)}

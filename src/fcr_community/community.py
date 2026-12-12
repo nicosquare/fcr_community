@@ -28,16 +28,16 @@ from open_energy_lab.demand.enedis import read_fictitious_curves
 from open_energy_lab.simulator.scenario import BatteryComponent
 from open_energy_lab.weather.pvgis_series import parse_pvgis_series
 
-TIMEZONE = "Europe/Paris"
+from fcr_community.download import MAIN_CURVES, PVGIS_FILE, PVGIS_YEARS, TIMEZONE
+
 SPLIT_SEED = 13  # fixed: changing it changes the test households
 PV_KWC = (3.0, 6.0, 9.0)
 BATTERY_KWH = (5.0, 10.0, 15.0)
 MAX_BATTERY_KW = 6.0
 MIXED_EQUIPPED_SHARE = 0.2
-# shortcut: efficiency and SOC limits are the pre-decision-16 values; set them once sourced.
-EFFICIENCY = 0.95
-SOC_LIMITS = (0.1, 0.9)
-PVGIS_YEARS = range(2005, 2024)
+# Decision 19 (HTW Berlin Stromspeicher-Inspektion 2025); 0.95 and (0.1, 0.9) are sensitivities.
+EFFICIENCY = 0.94
+SOC_LIMITS = (0.05, 0.95)
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,15 +56,22 @@ def split_curves(curve_ids: Sequence[str]) -> dict[str, list[str]]:
             "test": ids[n_train + n_val:]}
 
 
-def _battery(name: str, capacity_kwh: float) -> BatteryComponent:
-    power = min(capacity_kwh / 2, MAX_BATTERY_KW)
+def make_battery(name: str, capacity_kwh: float, *, power_kw: float | None = None,
+                 initial_soc: float | None = None, efficiency: float = EFFICIENCY,
+                 soc_limits: tuple[float, float] = SOC_LIMITS) -> BatteryComponent:
+    """Home battery: power C/2 capped at 6 kW unless given, SOC mid-window unless given."""
+
+    power = min(capacity_kwh / 2, MAX_BATTERY_KW) if power_kw is None else power_kw
     return BatteryComponent(name=name, capacity_kwh=capacity_kwh, max_charge_kw=power,
-                            max_discharge_kw=power, charge_efficiency=EFFICIENCY,
-                            discharge_efficiency=EFFICIENCY, initial_soc=sum(SOC_LIMITS) / 2,
-                            min_soc=SOC_LIMITS[0], max_soc=SOC_LIMITS[1])
+                            max_discharge_kw=power, charge_efficiency=efficiency,
+                            discharge_efficiency=efficiency,
+                            initial_soc=sum(soc_limits) / 2 if initial_soc is None else initial_soc,
+                            min_soc=soc_limits[0], max_soc=soc_limits[1])
 
 
-def draw_members(curve_ids: Sequence[str], n: int, seed: int, *, mixed: bool = False) -> list[Member]:
+def draw_members(curve_ids: Sequence[str], n: int, seed: int, *, mixed: bool = False,
+                 efficiency: float = EFFICIENCY,
+                 soc_limits: tuple[float, float] = SOC_LIMITS) -> list[Member]:
     rng = np.random.default_rng(seed)
     curves = rng.choice(sorted(curve_ids), size=n, replace=False)  # raises if n > len(curve_ids)
     equipped = np.ones(n, dtype=bool)
@@ -72,15 +79,16 @@ def draw_members(curve_ids: Sequence[str], n: int, seed: int, *, mixed: bool = F
         equipped[:] = False
         equipped[rng.choice(n, size=round(MIXED_EQUIPPED_SHARE * n), replace=False)] = True
     kwc, kwh = rng.choice(PV_KWC, size=n), rng.choice(BATTERY_KWH, size=n)
-    return [Member(str(c), float(p) if e else 0.0, _battery(f"member_{i}", float(b)) if e else None)
+    battery = lambda i, kwh: make_battery(f"member_{i}", kwh, efficiency=efficiency, soc_limits=soc_limits)
+    return [Member(str(c), float(p) if e else 0.0, battery(i, float(b)) if e else None)
             for i, (c, p, b, e) in enumerate(zip(curves, kwc, kwh, equipped))]
 
 
 def load_inputs(data: Path) -> tuple[pd.DataFrame, dict[int, pd.Series]]:
     """Enedis RES1 3-6 kVA curves (W) and PVGIS Lyon 1 kWc series (W) by year."""
 
-    curves = read_fictitious_curves(data / "enedis" / "RES1_3-6kVA.zip")
-    pv = {y: parse_pvgis_series((data / "pvgis" / f"lyon_{y}.json").read_bytes()) for y in PVGIS_YEARS}
+    curves = read_fictitious_curves(data / "enedis" / f"{MAIN_CURVES}.zip")
+    pv = {y: parse_pvgis_series((data / "pvgis" / PVGIS_FILE.format(year=y)).read_bytes()) for y in PVGIS_YEARS}
     return curves, pv
 
 

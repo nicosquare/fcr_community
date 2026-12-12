@@ -52,18 +52,21 @@ from open_energy_lab.market.fcr_prices import (
 )
 from open_energy_lab.weather.pvgis_series import fetch_pvgis_series, pvgis_series_url
 
+TIMEZONE = "Europe/Paris"  # French market and local clock time
+PARIS = ZoneInfo(TIMEZONE)
+PVGIS_FILE = "lyon_{year}.json"
+MAIN_CURVES = "RES1_3-6kVA"  # decision 13 main case
 DEFAULT_START = date(2023, 11, 1)
 DEFAULT_END = date(2024, 10, 31)  # inclusive, the Enedis load year (decision 13)
 PVGIS_SITE = {"latitude": 45.76, "longitude": 4.84, "peak_power_kw": 1.0,
               "loss_percent": 14.0, "tilt_deg": 35.0, "azimuth_deg": 0.0}
 PVGIS_YEARS = range(2005, 2024)
-ENEDIS_CURVES = {"RES1_3-6kVA": "3ket93wc3f10d6z-rym-eyn6",
+ENEDIS_CURVES = {MAIN_CURVES: "3ket93wc3f10d6z-rym-eyn6",
                  "RES2_3-6kVA": "abqtc7nb39rpdemk0pm3ssbx"}
 ENEDIS_CHARACTERISTICS = "7qfw76boszg70pojeei4tvti"
 FREQUENCY_RECORD = "https://zenodo.org/api/records/5105820"
 FREQUENCY_FILES = tuple(f"{year}_cleansed.zip" for year in range(2012, 2022))
 SOURCES = ("fcr-prices", "rte", "pvgis", "enedis", "frequency")
-PARIS = ZoneInfo("Europe/Paris")
 
 
 def download_fcr_prices(folder: Path, start: date, end: date, *, force: bool = False,
@@ -108,7 +111,7 @@ def download_pvgis(folder: Path, *, force: bool = False,
                    transport: Callable[[str], bytes] | None = None) -> None:
     files = {}
     for year in PVGIS_YEARS:
-        path = folder / f"lyon_{year}.json"
+        path = folder / PVGIS_FILE.format(year=year)
         if force or not path.exists():
             _write(path, fetch_pvgis_series(year=year, transport=transport, **PVGIS_SITE))
         files[path.name] = _sha256(path.read_bytes())

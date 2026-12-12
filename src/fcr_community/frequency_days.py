@@ -18,7 +18,9 @@ from pathlib import Path
 import numpy as np
 from open_energy_lab.market.grid_frequency import read_transnetbw_frequency, screen_frequency_days
 
-RULE = {"max_gap_s": 300, "max_step_hz": 0.1, "timezone": "Europe/Paris"}
+from fcr_community.download import TIMEZONE
+
+RULE = {"max_gap_s": 300, "max_step_hz": 0.1, "timezone": TIMEZONE}
 
 
 def build_frequency_days(source: Path, target: Path, *, force: bool = False) -> int:
