@@ -23,6 +23,7 @@ Inputs live in `data/` (gitignored, never committed). Rebuild them with:
 ```bash
 uv run fcr-download                    # FCR prices, PVGIS, Enedis, frequency
 uv run fcr-download --source rte       # needs RTE keys: copy .env.example to .env
+uv run fcr-frequency-days              # screened frequency days (decision 18), ~20 min
 ```
 
 TransnetBW frequency (Zenodo, about 2.8 GB) is copyrighted: never commit or
