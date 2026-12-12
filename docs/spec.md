@@ -357,7 +357,7 @@ This repo:
     from the register totals reported by
     [pv magazine](https://www.pv-magazine.de/2026/01/06/weniger-neue-batteriespeicher-2025-installiert-aber-mit-mehr-kapazitaet/));
     both read through summaries, not the originals. Efficiency and SOC
-    limits keep the current values (0.95 each way, 10–90 %) until sourced.
+    limits: decision 19.
     Sizes 10, 50 (main) and 100 members: French collective
     self-consumption operations average 11.4 participants (29,757 in 2,620
     operations, Q3 2026,
@@ -405,3 +405,19 @@ This repo:
     rule keeps the real system split of 8 Jan 2021 (North-West area down to 49.74 Hz, preliminary
     figure in
     [ENTSO-E's 2nd update](https://www.entsoe.eu/news/2021/01/26/system-separation-in-the-continental-europe-synchronous-area-on-8-january-2021-2nd-update/)).
+19. **Battery efficiency and SOC window** (2026-12-12): 0.94 each way
+    (about 0.88 AC to AC) and 5–95 % of the stated size. Lab tests of 22
+    home systems
+    ([HTW Berlin, Stromspeicher-Inspektion 2025](https://solar.htw-berlin.de/wp-content/uploads/HTW-Stromspeicher-Inspektion-2025.pdf)):
+    battery efficiency 95.7 % on average (p. 26) and battery-to-AC 95.7 %
+    over 21 systems (p. 29); charge, battery and discharge at about 95.7 %
+    each give about 0.88 AC to AC, i.e. 0.94 each way (derived, not
+    stated). Tesla's Powerwall 3 gives 89 % solar to battery to home or grid
+    ([datasheet](https://energylibrary.tesla.com/docs/Public/EnergyStorage/Powerwall/3/Datasheet/en-uk/Powerwall-3-Datasheet-EN.pdf)).
+    SOC: manufacturers allow about 5–97 % (RCT Power 7–97 %, BYD minimum
+    5 %) and measured usable capacity is 2 points below the datasheet on
+    average (HTW, p. 24); 5–95 % stays inside that with a small margin.
+    Sensitivities: 0.95 each way, and 10–90 % (about 11 % less usable
+    energy). Limitation: efficiency is lower at part load (HTW section
+    2.4), which FCR's small setpoints reach often; a constant efficiency
+    does not capture it.

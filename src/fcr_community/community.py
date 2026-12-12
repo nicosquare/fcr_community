@@ -34,9 +34,9 @@ PV_KWC = (3.0, 6.0, 9.0)
 BATTERY_KWH = (5.0, 10.0, 15.0)
 MAX_BATTERY_KW = 6.0
 MIXED_EQUIPPED_SHARE = 0.2
-# shortcut: efficiency and SOC limits are the pre-decision-16 values; set them once sourced.
-EFFICIENCY = 0.95
-SOC_LIMITS = (0.1, 0.9)
+# Decision 19 (HTW Berlin Stromspeicher-Inspektion 2025); 0.95 and (0.1, 0.9) are sensitivities.
+EFFICIENCY = 0.94
+SOC_LIMITS = (0.05, 0.95)
 PVGIS_YEARS = range(2005, 2024)
 
 
