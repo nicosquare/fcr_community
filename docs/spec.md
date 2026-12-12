@@ -121,9 +121,12 @@ This repo:
   `.env.example` lists the names only. Frequency: the ten cleansed zips of
   the Zenodo record, streamed and checked against its md5 (study PRs #6,
   #7); on a 403, save them from the record page in a browser and rerun.
-- `src/fcr_community/forecasts.py` (decision 14), `community.py` (member
-  draws and household split, decision 16), RL training, evaluation runs,
-  bootstrap and figures.
+- Done: `src/fcr_community/community.py` (member draws, household split,
+  actual 15-min load and PV per member; decisions 13 and 16). Over 2023 the
+  member loads sum to 1.000-1.012 of their published annual kWh (364 curve
+  days fill 365) and PV to 1284.7 kWh/kWc.
+- `src/fcr_community/forecasts.py` (decision 14), RL training, evaluation
+  runs, bootstrap and figures.
 - `configs/`: community sizes, seeds, margin grid, data periods.
 - `data/` (gitignored): downloaded inputs, never committed; TransnetBW and
   regelleistung.net data are not redistributed.
@@ -277,7 +280,11 @@ This repo:
     Each member draws one curve, mapped onto the simulated date by week of
     year and weekday and held constant over each pair of 15-min steps.
     With one load year, training, validation and test are split by
-    household (each curve in one set only). Tag `synthetic-calibrated`.
+    household (each curve in one set only): 50/25/25 (250/125/125 curves,
+    fixed seed, 2026-12-12), so a 100-member test community still draws
+    100 of 125 households and seeds differ (70/15/15 would leave 75).
+    Load follows the local clock; PV is shifted by whole days in UTC (solar
+    time). Tag `synthetic-calibrated`.
     PV from PVGIS hourly `seriescalc` (v5.3, SARAH3/ERA5, years
     2005–2023) at one site, Lyon (45.76° N, 4.84° E), 35° tilt, south,
     14 % losses: 1285 kWh/kWc in 2023
