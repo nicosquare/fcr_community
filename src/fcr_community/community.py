@@ -28,7 +28,8 @@ from open_energy_lab.demand.enedis import read_fictitious_curves
 from open_energy_lab.simulator.scenario import BatteryComponent
 from open_energy_lab.weather.pvgis_series import parse_pvgis_series
 
-TIMEZONE = "Europe/Paris"
+from fcr_community.download import MAIN_CURVES, PVGIS_FILE, PVGIS_YEARS, TIMEZONE
+
 SPLIT_SEED = 13  # fixed: changing it changes the test households
 PV_KWC = (3.0, 6.0, 9.0)
 BATTERY_KWH = (5.0, 10.0, 15.0)
@@ -37,7 +38,6 @@ MIXED_EQUIPPED_SHARE = 0.2
 # Decision 19 (HTW Berlin Stromspeicher-Inspektion 2025); 0.95 and (0.1, 0.9) are sensitivities.
 EFFICIENCY = 0.94
 SOC_LIMITS = (0.05, 0.95)
-PVGIS_YEARS = range(2005, 2024)
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,8 +87,8 @@ def draw_members(curve_ids: Sequence[str], n: int, seed: int, *, mixed: bool = F
 def load_inputs(data: Path) -> tuple[pd.DataFrame, dict[int, pd.Series]]:
     """Enedis RES1 3-6 kVA curves (W) and PVGIS Lyon 1 kWc series (W) by year."""
 
-    curves = read_fictitious_curves(data / "enedis" / "RES1_3-6kVA.zip")
-    pv = {y: parse_pvgis_series((data / "pvgis" / f"lyon_{y}.json").read_bytes()) for y in PVGIS_YEARS}
+    curves = read_fictitious_curves(data / "enedis" / f"{MAIN_CURVES}.zip")
+    pv = {y: parse_pvgis_series((data / "pvgis" / PVGIS_FILE.format(year=y)).read_bytes()) for y in PVGIS_YEARS}
     return curves, pv
 
 
