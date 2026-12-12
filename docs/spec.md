@@ -125,8 +125,14 @@ This repo:
   actual 15-min load and PV per member; decisions 13 and 16). Over 2023 the
   member loads sum to 1.000-1.012 of their published annual kWh (364 curve
   days fill 365) and PV to 1284.7 kWh/kWc.
-- `src/fcr_community/forecasts.py` (decision 14), RL training, evaluation
-  runs, bootstrap and figures.
+- Done: `src/fcr_community/forecasts.py` (decision 14): load (mean of the
+  last 4 same weekdays, same clock time), PV (other PVGIS years, ±7 days,
+  each year sampled within itself so the actual year never leaks across
+  New Year), block prices (D-1's), and `load_history_is_real` for the
+  first weeks of the load year. 2023, 50 test members, every 7th day (47
+  days): MAE / mean 0.695 per household load, 0.169 community load, 0.414
+  community PV; 9.1 s per forecast (the curve lookup is rebuilt per call).
+- RL training, evaluation runs, bootstrap and figures.
 - `configs/`: community sizes, seeds, margin grid, data periods.
 - `data/` (gitignored): downloaded inputs, never committed; TransnetBW and
   regelleistung.net data are not redistributed.
