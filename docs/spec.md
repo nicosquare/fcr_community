@@ -102,11 +102,14 @@ synthetic fixtures; component PRs add a walkthrough notebook under
 - Done (PR #74): planner `control/community_mpc.py` (decisions 11 and 14),
   deterministic and Γ, sparse LP solved by HiGHS primal simplex (about 5 s
   for 50 members over 40 h on one thread of an idle node).
-- Done (PR #75): `market/grid_frequency.py`, `read_transnetbw_frequency`
+- Done (PR #75, #76): `market/grid_frequency.py`: `read_transnetbw_frequency`
   (one Zenodo yearly zip to a 1 s UTC series in Hz; NaN for missing
-  seconds and readings). 2012 starts on 31 Jan and 2021 ends on 31 Mar, so
-  2013-2020 are the full years. Gap handling and outlier screening are
-  still open. Loading one year takes about a minute and about 4.5 GB.
+  seconds and readings) and `screen_frequency_days` (decision 18, thresholds
+  as arguments). 2012 starts on 31 Jan and 2021 ends on 31 Mar, so
+  2013-2020 are the full years. Reading one year takes about a minute and
+  4.5 GB, so the study's `uv run fcr-frequency-days` screens each year once
+  and saves each kept day as float32 `.npy` under `data/frequency/days/`
+  with a per-year summary.
 - Next: scenarios (SAA); margin policies FIX and STAT.
 - Generators for frequency, unavailability and forecast errors.
 
@@ -388,8 +391,10 @@ This repo:
     small for the battery: 95th percentile 25 R·s and maximum 78 R·s, i.e.
     2.8 % and 8.7 % of the 15-min reserve (900 R·s). At 15 min these become
     114 and 300 R·s (13 % and 33 %). The fill always removes a little
-    throughput, so losses are slightly underestimated. 2936 days kept
-    (89 %); 2015 keeps the fewest (263), mostly through long outages. The
+    throughput, so losses are slightly underestimated. 2935 days kept
+    (89 %; one 2014 day more is dropped because its gap touches midnight
+    and cannot be filled from inside the day); 2015 keeps the fewest
+    (263), mostly through long outages. The
     rule keeps the real system split of 8 Jan 2021 (North-West area down to 49.74 Hz, preliminary
     figure in
     [ENTSO-E's 2nd update](https://www.entsoe.eu/news/2021/01/26/system-separation-in-the-continental-europe-synchronous-area-on-8-january-2021-2nd-update/)).
