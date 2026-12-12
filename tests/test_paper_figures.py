@@ -30,7 +30,7 @@ def test_figures_are_written_with_downsampled_data(tmp_path: Path) -> None:
 
 def test_rules_flag_only_the_depleted_community() -> None:
     rules = rules_day(community_day())
-    assert rules["offers"].tolist() == [0.0] * 5 + [1000.0] * 6 + [2000.0]
+    assert rules["offers"].tolist() == [0.0] * 4 + [1000.0] * 5 + [2000.0] * 3
     assert [e.deviation for e in rules["events"]["community"]] == [False] * 4 + [True] * 3
     assert not any(e.deviation for e in rules["events"]["virtual"])
     held_f4 = [e for e in rules["events"]["held"] if e.check == "F4" and e.direction > 0]

@@ -1,8 +1,10 @@
 """pgfplots figures for the working document (paper/figures), from synthetic scenarios.
 
 Usage: ``uv run python -m fcr_community.paper_figures [paper/figures]``.
-The scenarios match the OEL walkthroughs examples/fcr_frequency_response,
-examples/fcr_community and examples/fcr_product_rules.
+The synthetic frequency scenarios match the OEL walkthroughs
+examples/fcr_frequency_response, examples/fcr_community and
+examples/fcr_product_rules; the batteries are the study's (decisions 16, 19,
+built by ``community.make_battery``).
 """
 
 from __future__ import annotations
@@ -20,6 +22,8 @@ from open_energy_lab.simulator.fcr_performance import (
     F2_WINDOW_S, FILTER_TIME_CONSTANT_S, PerformanceEvent, performance_events,
 )
 from open_energy_lab.simulator.scenario import BatteryComponent
+
+from fcr_community.community import BATTERY_KWH, SOC_LIMITS, make_battery
 
 R_KW = 1000.0
 PRODUCT_STEPS = 4 * 3600
@@ -45,11 +49,7 @@ def synthetic_day() -> tuple[np.ndarray, BatteryComponent, object, dict[str, np.
 
     frequency = synthetic_frequency()
     n = frequency.size
-    battery = BatteryComponent(
-        name="site", capacity_kwh=1000.0, max_charge_kw=1500.0, max_discharge_kw=1500.0,
-        charge_efficiency=0.95, discharge_efficiency=0.95,
-        initial_soc=0.5, min_soc=0.1, max_soc=0.9,
-    )
+    battery = make_battery("site", 1000.0, power_kw=1500.0, initial_soc=0.5)
     t = np.arange(n)
     baseline_kw = np.where((t >= 12 * 3600) & (t < 13.5 * 3600), 300.0, 0.0)
     replay = replay_fcr(
@@ -180,18 +180,11 @@ product & failed & undelivered [kWh] & $e^P$ & $e^E$ & not ready [min] & recover
 
 
 def make_community(seed: int, n: int = 50) -> list[BatteryComponent]:
-    """Home batteries: 5, 10 or 13.5 kWh, 3 or 5 kW, starting SOC 30-70 %."""
+    """Home batteries of decision 16 (5, 10 or 15 kWh at C/2 capped at 6 kW), starting SOC 30-70 %."""
 
     rng = np.random.default_rng(seed)
-    batteries = []
-    for i in range(n):
-        capacity, power = float(rng.choice([5.0, 10.0, 13.5])), float(rng.choice([3.0, 5.0]))
-        batteries.append(BatteryComponent(
-            name=f"p{i}", capacity_kwh=capacity, max_charge_kw=power, max_discharge_kw=power,
-            charge_efficiency=0.95, discharge_efficiency=0.95,
-            initial_soc=float(rng.uniform(0.3, 0.7)), min_soc=0.1, max_soc=0.9,
-        ))
-    return batteries
+    return [make_battery(f"p{i}", float(rng.choice(BATTERY_KWH)), initial_soc=float(rng.uniform(0.3, 0.7)))
+            for i in range(n)]
 
 
 def _stored(batteries: list[BatteryComponent]) -> np.ndarray:
@@ -210,13 +203,8 @@ def community_day() -> dict[str, object]:
         capacity_kw=r_kw, product_steps=PRODUCT_STEPS,
     )
     capacity = sum(b.capacity_kwh for b in community)
-    virtual = BatteryComponent(
-        name="virtual", capacity_kwh=capacity,
-        max_charge_kw=sum(b.max_charge_kw for b in community),
-        max_discharge_kw=sum(b.max_discharge_kw for b in community),
-        charge_efficiency=0.95, discharge_efficiency=0.95,
-        initial_soc=_stored(community).sum() / capacity, min_soc=0.1, max_soc=0.9,
-    )
+    virtual = make_battery("virtual", capacity, power_kw=sum(b.max_discharge_kw for b in community),
+                           initial_soc=_stored(community).sum() / capacity)
     virtual_replay = replay_fcr(activation, dt_s=1.0, baseline_kw=0.0, capacity_kw=r_kw, battery=virtual)
     pooled = np.cumsum([
         float(aggregate(capability_summary(c, stored_kwh=_stored(c)))["sustainable_kw"])
@@ -308,8 +296,8 @@ def community_day_figure(day: dict[str, object], data_path: str) -> str:
 \addlegendentry{{members, median}}
 \addplot[black, dashed] table[x=hour, y=virtual] {{\communityday}};
 \addlegendentry{{virtual battery}}
-\draw[gray, dotted] (axis cs:0,0.1) -- (axis cs:24,0.1);
-\draw[gray, dotted] (axis cs:0,0.9) -- (axis cs:24,0.9);
+\draw[gray, dotted] (axis cs:0,{SOC_LIMITS[0]}) -- (axis cs:24,{SOC_LIMITS[0]});
+\draw[gray, dotted] (axis cs:0,{SOC_LIMITS[1]}) -- (axis cs:24,{SOC_LIMITS[1]});
 \end{{groupplot}}
 \end{{tikzpicture}}
 """
