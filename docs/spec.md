@@ -440,3 +440,17 @@ This repo:
     test households, every 7th day): MAE/mean 0.70 per household load,
     0.17 community load, 0.41 community PV; PV is the larger error in kW
     and, being shared weather, does not shrink with community size.
+21. **Frequency split and the rolling runner** (2026-12-14): frequency
+    days (decision 18) for training 2012–2018, validation 2019, test
+    1 Apr 2020 – 31 Mar 2021 (twelve months, the closest to the daily FCR
+    auctions; Jan–Mar 2020 unused, keeping the sets apart). Kept days:
+    2,249 training, 306 validation, 326 test. A simulated day D (Nov 2023
+    – Oct 2024, decisions 13 and 15) gets the frequency of the same
+    calendar date in the test window, or the nearest kept day if it was
+    dropped (39 of 366 dates, at most 8 days away, so 39 test frequency
+    days are used twice); 29 Feb maps to 28 Feb. Weekdays do not match.
+    Each run starts at 50 % SOC with one warm-up day left out of the
+    results, so a long period can run in monthly chunks. One base TOML per
+    experiment (community, battery, controller and margin, dates) with
+    command-line overrides; load and PV are held constant within each
+    15-min step of the 1 s replay. First version: NOM only.
