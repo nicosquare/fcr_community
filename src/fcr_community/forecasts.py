@@ -18,7 +18,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -33,11 +33,17 @@ PV_WINDOW_DAYS = 7  # +- around the date
 BLOCKS = 6
 
 
+def issue_time(day: date) -> pd.Timestamp:
+    """08:00 local clock on ``day`` (midnight plus 8 h is 07:00 or 09:00 on DST days)."""
+
+    return pd.Timestamp(datetime.combine(day, time(ISSUE_HOUR)), tz=TIMEZONE)
+
+
 def horizon(day: date) -> pd.DatetimeIndex:
     """Steps from 08:00 on ``day - 1`` (issue time) to the end of ``day``."""
 
     before = _steps(day - timedelta(days=1))
-    before = before[before >= pd.Timestamp(day - timedelta(days=1), tz=TIMEZONE) + pd.Timedelta(hours=ISSUE_HOUR)]
+    before = before[before >= issue_time(day - timedelta(days=1))]
     return before.append(_steps(day))
 
 

@@ -40,7 +40,7 @@ from open_energy_lab.simulator.fcr_performance import performance_events
 from fcr_community.community import Member, draw_members, load_inputs, member_series, split_curves
 from fcr_community.download import TIMEZONE
 from fcr_community.forecasts import (
-    ISSUE_HOUR, forecast_block_prices, forecast_inputs, load_history_is_real, read_block_prices,
+    forecast_block_prices, forecast_inputs, issue_time, load_history_is_real, read_block_prices,
 )
 
 # Decision 21: frequency days by set; a simulated date takes the same calendar date in the window.
@@ -68,15 +68,27 @@ def pair_frequency_day(day: date, kept: Sequence[date], window: tuple[date, date
     return min(inside, key=lambda k: (abs((k - target).days), k))
 
 
-def clock_frequency(day: date, values: np.ndarray) -> np.ndarray:
-    """1 s Hz for local ``day`` from a 24-h frequency day matched on clock time
-    (a 23-h day skips 02:xx, a 25-h day repeats it)."""
-
-    if values.shape != (DAY_S,):
-        raise ValueError("frequency day must have 86400 values")
+def _clock_seconds(day: date) -> np.ndarray:
     start = pd.Timestamp(day, tz=TIMEZONE)
     seconds = pd.date_range(start, start + pd.DateOffset(days=1), freq="s", inclusive="left")
-    return values[(seconds.hour * 3600 + seconds.minute * 60 + seconds.second).to_numpy()]
+    return (seconds.hour * 3600 + seconds.minute * 60 + seconds.second).to_numpy()
+
+
+def clock_frequency(day: date, values: np.ndarray, source_day: date) -> np.ndarray:
+    """1 s Hz for local ``day`` from the frequency of local ``source_day``, matched on clock time.
+
+    A 23-h day skips 02:xx and a 25-h day repeats it; a 23-h source day lends its
+    01:xx hour to the missing 02:xx, a 25-h source keeps its first 02:xx.
+    """
+
+    clock = _clock_seconds(source_day)
+    if values.shape != clock.shape:
+        raise ValueError(f"{source_day}: {values.size} values for a {clock.size} s day")
+    by_clock = np.full(DAY_S, np.nan)
+    by_clock[clock[::-1]] = values[::-1]  # repeated clock seconds keep the first
+    missing = np.flatnonzero(np.isnan(by_clock))
+    by_clock[missing] = by_clock[missing - 3600]
+    return by_clock[_clock_seconds(day)]
 
 
 def corrected_baseline(planned: np.ndarray, forecast_error: np.ndarray, reserve: np.ndarray,
@@ -133,7 +145,7 @@ def simulate(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, p
             if k[0] == target:
                 committed[k], offered_at[k] = plan.reserve_kw[i], price[i]
 
-        window = index < pd.Timestamp(target, tz=TIMEZONE) + pd.Timedelta(hours=ISSUE_HOUR)
+        window = index < issue_time(target)
         idx = index[window]
         actual_index, load_a, pv_a = member_series(members, curves, pv, [day, target])
         sel = actual_index.get_indexer(idx)
@@ -235,7 +247,7 @@ def run(config: dict, out: Path, data: Path = Path("data"), threads: int = 1) ->
 
     def frequency(day: date) -> np.ndarray:
         pairing[day] = pair_frequency_day(day, kept, window)
-        return clock_frequency(day, np.load(days_dir / f"{pairing[day]}.npy").astype(float))
+        return clock_frequency(day, np.load(days_dir / f"{pairing[day]}.npy").astype(float), pairing[day])
 
     blocks, flows = simulate(members, curves, pv, read_block_prices(data / "fcr_prices" / "fr_block_prices.csv"),
                              frequency, start, end, retail=c["prices"],

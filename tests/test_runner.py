@@ -23,10 +23,16 @@ def test_pairing_takes_the_same_date_or_the_nearest_kept_day():
 
 
 def test_clock_frequency_skips_or_repeats_the_dst_hour():
-    values = np.arange(86400.0)
-    spring, autumn = clock_frequency(date(2024, 3, 31), values), clock_frequency(date(2024, 10, 27), values)
+    values, normal = np.arange(86400.0), date(2020, 6, 1)
+    spring, autumn = clock_frequency(date(2024, 3, 31), values, normal), clock_frequency(date(2024, 10, 27), values, normal)
     assert spring.size == 82800 and spring[7200] == 3 * 3600
     assert autumn.size == 90000 and autumn[3 * 3600] == 2 * 3600
+
+
+def test_a_23_hour_source_day_lends_its_1_am_hour_to_the_missing_2_am():
+    values = np.arange(82800.0)  # 2021-03-28: 00:00-01:59 then 03:00 onwards
+    out = clock_frequency(date(2024, 6, 1), values, date(2021, 3, 28))
+    assert out.size == 86400 and out[2 * 3600] == 3600 and out[3 * 3600] == 7200
 
 
 def test_correction_stays_within_the_power_the_reserve_leaves():
