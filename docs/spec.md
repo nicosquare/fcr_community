@@ -110,6 +110,9 @@ synthetic fixtures; component PRs add a walkthrough notebook under
   4.5 GB, so the study's `uv run fcr-frequency-days` screens each year once
   and saves each kept day as float32 `.npy` under `data/frequency/days/`
   with a per-year summary.
+- Done (PR #79): fixed offers in the planner may be partly unheld
+  (`unheld_kw`, penalised), so rolling plans stay feasible after forecast
+  errors.
 - Next: scenarios (SAA); margin policies FIX and STAT.
 - Generators for frequency, unavailability and forecast errors.
 
@@ -470,4 +473,4 @@ This repo:
     FCR asks for; offers are continuous (the community is pooled by an
     aggregator to reach 1 MW, decision 10); an offer sold the day before
     that the batteries can no longer hold stays committed in the replay
-    and the plan reports the unheld part (OEL PR #79).
+    and the plan reports the unheld part (OEL PR #79, merged).
