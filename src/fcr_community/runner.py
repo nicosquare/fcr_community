@@ -50,6 +50,8 @@ FREQUENCY_SETS = {"train": (date(2012, 1, 1), date(2018, 12, 31)),
 BLOCK_HOURS = 4
 STEP_S = 900
 DAY_S = 86400
+# interior point: 15 s against 87 s for primal simplex on a plan with unheld offers (cn-06, 2026-12-14)
+SOLVER = {"solver": "ipm", "run_crossover": "on"}
 
 
 def pair_frequency_day(day: date, kept: Sequence[date], window: tuple[date, date]) -> date:
@@ -124,7 +126,7 @@ def simulate(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, p
             shared_price_eur_per_kwh=np.full(n, retail["shared"]),
             block_of_step=np.array([keys.index(k) for k in steps_block]),
             capacity_price_eur_per_mw=price, fixed_reserve_kw=fixed, gamma_hours=gamma_hours,
-        ), threads=threads)
+        ), threads=threads, highs_options=SOLVER)
         for i, k in enumerate(keys):
             reserve[k] = plan.member_reserve_kw[i]  # shares may be re-split before a block starts (decision 8)
             unheld[k] = plan.unheld_kw[i]
