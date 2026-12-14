@@ -427,3 +427,16 @@ This repo:
     energy). Limitation: efficiency is lower at part load (HTW section
     2.4), which FCR's small setpoints reach often; a constant efficiency
     does not capture it.
+20. **Forecast errors on day D** (2026-12-14): each member's battery
+    absorbs its own forecast error in real time, as home batteries do:
+    battery power = planned baseline + (actual − forecast net load) + FCR
+    response. The correction is limited to the power left after the
+    member's reserve (P − r_i) and stops at the SOC limits; the rest goes
+    to the grid. No sharing of errors between members (decision 7). So
+    forecast errors move the SOC and can cause non-delivery, which the
+    margins (FIX, STAT, RL, Γ, scenarios) must cover. Rejected: grid takes
+    all errors (battery follows the plan exactly), which would remove
+    forecast uncertainty from FCR delivery. First forecast check (2023, 50
+    test households, every 7th day): MAE/mean 0.70 per household load,
+    0.17 community load, 0.41 community PV; PV is the larger error in kW
+    and, being shared weather, does not shrink with community size.
