@@ -496,3 +496,8 @@ This repo:
     week check (4–10 Dec 2023, cn-06) had the batteries absorb more error
     as δ grew and sit at ≤ 6 % SOC 18 % of the time at δ = 0, 25 % at 0.1
     and 31 % at 0.3, with 27, 38 and 40 of 42 blocks non-delivered.
+    Clipped to P − H_b, the same week gives 27, 28 and 31 non-delivered
+    blocks and 18, 18 and 20 % of the time at ≤ 6 % SOC: the margin no
+    longer hurts but barely helps, since failures come from energy drift
+    between daily plans (worst e_p rises from about 2 % to 21 % over the
+    week at every δ), which a power margin does not restore.
