@@ -38,6 +38,11 @@ def test_horizon_runs_from_8_on_d_minus_1_to_end_of_d():
     assert h[-1] == pd.Timestamp("2023-12-06 23:45", tz="Europe/Paris") and len(h) == 64 + 96
 
 
+def test_horizon_starts_at_8_local_after_a_25_hour_day():
+    h = horizon(date(2024, 10, 28))
+    assert h[0] == pd.Timestamp("2024-10-27 08:00", tz="Europe/Paris") and len(h) == 64 + 96
+
+
 def test_load_is_the_mean_of_the_last_four_same_weekdays_and_pv_skips_the_actual_year():
     curves = _curves(weeks=10)
     members = draw_members(["a"], 1, seed=0)
