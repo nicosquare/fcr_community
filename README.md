@@ -24,6 +24,7 @@ Inputs live in `data/` (gitignored, never committed). Rebuild them with:
 uv run fcr-download                    # FCR prices, PVGIS, Enedis, frequency
 uv run fcr-download --source rte       # needs RTE keys: copy .env.example to .env
 uv run fcr-frequency-days              # screened frequency days (decision 18), ~20 min
+uv run fcr-run configs/base.toml --out results/runs/<name>   # rolling runner (decisions 20, 21), ~36 s per day
 ```
 
 TransnetBW frequency (Zenodo, about 2.8 GB) is copyrighted: never commit or

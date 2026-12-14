@@ -14,6 +14,7 @@ dependencies = ["open-energy-lab"]
 [project.scripts]
 fcr-download = "fcr_community.download:main"
 fcr-frequency-days = "fcr_community.frequency_days:main"
+fcr-run = "fcr_community.runner:main"
 
 [dependency-groups]
 dev = ["pytest>=8.4,<9"]

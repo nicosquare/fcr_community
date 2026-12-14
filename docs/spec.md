@@ -110,6 +110,9 @@ synthetic fixtures; component PRs add a walkthrough notebook under
   4.5 GB, so the study's `uv run fcr-frequency-days` screens each year once
   and saves each kept day as float32 `.npy` under `data/frequency/days/`
   with a per-year summary.
+- Done (PR #79): fixed offers in the planner may be partly unheld
+  (`unheld_kw`, penalised), so rolling plans stay feasible after forecast
+  errors.
 - Next: scenarios (SAA); margin policies FIX and STAT.
 - Generators for frequency, unavailability and forecast errors.
 
@@ -132,6 +135,16 @@ This repo:
   first weeks of the load year. 2023, 50 test members, every 7th day (47
   days): MAE / mean 0.695 per household load, 0.169 community load, 0.414
   community PV; 9.1 s per forecast (the curve lookup is rebuilt per call).
+- Done: `src/fcr_community/runner.py` and `uv run fcr-run configs/base.toml
+  --out results/runs/<name> [--set section.key=value]` (decisions 20, 21):
+  08:00 plan, 1 s replay to the next 08:00, SOC carried over; writes
+  `blocks.csv` (R, unheld, prices, revenue, delivery metrics, F2/F4),
+  `flows.npz` (15-min net grid kW and stored kWh per member) and
+  `meta.json` (config, commits, members, frequency pairing). Daily plan by
+  interior point (15 s against 87 s for primal simplex with unheld offers).
+  First week (4-10 Dec 2023, 50 test members, NOM, cn-06, one thread):
+  4 min 48 s, about 36 s per day; 30 of 42 blocks non-delivered, mean R
+  209 kW, e^E 0.7 %, 6 blocks partly unheld, revenue 180 EUR.
 - RL training, evaluation runs, bootstrap and figures.
 - `configs/`: community sizes, seeds, margin grid, data periods.
 - `data/` (gitignored): downloaded inputs, never committed; TransnetBW and
@@ -454,3 +467,10 @@ This repo:
     experiment (community, battery, controller and margin, dates) with
     command-line overrides; load and PV are held constant within each
     15-min step of the 1 s replay. First version: NOM only.
+    Implementation choices (runner, 2026-12-14): FCR delivery is measured
+    against the baseline the battery can still follow at that second, so a
+    battery held at a SOC limit by its own load fails only in the direction
+    FCR asks for; offers are continuous (the community is pooled by an
+    aggregator to reach 1 MW, decision 10); an offer sold the day before
+    that the batteries can no longer hold stays committed in the replay
+    and the plan reports the unheld part (OEL PR #79, merged).

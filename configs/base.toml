@@ -1,0 +1,27 @@
+# Base experiment for `uv run fcr-run` (docs/spec.md); override with --set section.key=value.
+
+[community]  # decisions 13 and 16
+size = 50
+seed = 0
+households = "test"  # Enedis curve split: train, validation, test
+mixed = false        # not supported by the runner yet
+
+[battery]  # decision 19
+efficiency = 0.94
+soc_limits = [0.05, 0.95]
+
+[controller]  # decisions 11 and 21
+name = "NOM"
+gamma_hours = 0.0
+
+[period]  # inclusive; the load year is 2023-11-01 to 2024-10-31 (decision 13)
+start = 2023-11-03
+end = 2024-10-31
+
+[frequency]  # decision 21: train, validation or test
+set = "test"
+
+[prices]  # decision 12, Base, EUR/kWh excluding tax
+import = 0.1361
+shared = 0.0437
+export = 0.011
