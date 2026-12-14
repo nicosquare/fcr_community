@@ -145,6 +145,14 @@ This repo:
   First week (4-10 Dec 2023, 50 test members, NOM, cn-06, one thread):
   4 min 48 s, about 36 s per day; 30 of 42 blocks non-delivered, mean R
   209 kW, e^E 0.7 %, 6 blocks partly unheld, revenue 180 EUR.
+  NOM test year (2 Nov 2023 - 31 Oct 2024, 12 monthly chunks in parallel,
+  about 10-15 min each; 2,010 blocks with real load history): 61 % of
+  blocks non-delivered (44 % June, 75 % December and April; 41 % for the
+  08-12 block, 73 % for 04-08), mean R 218 kW, e^E 0.7 %, 13.5 % of blocks
+  partly unheld, revenue 7,741 EUR (about 155 EUR per member); F2
+  deviations in 1,022 of 1,556 events and F4 in 302 of 618, so RTE would
+  notify within days. NOM is not deliverable; it is the reference for the
+  margins.
 - RL training, evaluation runs, bootstrap and figures.
 - `configs/`: community sizes, seeds, margin grid, data periods.
 - `data/` (gitignored): downloaded inputs, never committed; TransnetBW and
