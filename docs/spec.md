@@ -113,7 +113,8 @@ synthetic fixtures; component PRs add a walkthrough notebook under
 - Done (PR #79): fixed offers in the planner may be partly unheld
   (`unheld_kw`, penalised), so rolling plans stay feasible after forecast
   errors.
-- Next: scenarios (SAA); margin policies FIX and STAT.
+- PR #81 (open): `reserve_margin` per block in the planner (decision 22).
+- Next: scenarios (SAA); margin policy STAT.
 - Generators for frequency, unavailability and forecast errors.
 
 This repo:
@@ -482,3 +483,11 @@ This repo:
     aggregator to reach 1 MW, decision 10); an offer sold the day before
     that the batteries can no longer hold stays committed in the replay
     and the plan reports the unheld part (OEL PR #79, merged).
+22. **What a margin δ means** (2026-12-15): the margin is the share of
+    the capacity the batteries hold that is not sold. The planner keeps
+    power and energy headroom for the held capacity H_b = R_b / (1 − δ_b)
+    and offers R_b, so every reserve term in its headroom constraints is
+    scaled by 1 / (1 − δ_b) (OEL PR #81). One δ covers power and energy;
+    separate δ^P and δ^E stay a later option (`oel/papers/epita-refinement.md`).
+    A block keeps the δ it was sold with. FIX runs each δ of the grid as
+    `controller.name = "FIX"`, `controller.margin = δ`; NOM is δ = 0.
