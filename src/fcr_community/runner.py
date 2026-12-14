@@ -93,7 +93,8 @@ def clock_frequency(day: date, values: np.ndarray, source_day: date) -> np.ndarr
 
 def corrected_baseline(planned: np.ndarray, forecast_error: np.ndarray, reserve: np.ndarray,
                        max_charge: np.ndarray, max_discharge: np.ndarray) -> np.ndarray:
-    """Decision 20, charge-positive kW: the plan minus the net-load forecast error, within P - r."""
+    """Decisions 20 and 22, charge-positive kW: the plan minus the net-load forecast error,
+    within P minus the held reserve."""
 
     return np.clip(planned - forecast_error, -(max_discharge - reserve), max_charge - reserve)
 
@@ -154,7 +155,8 @@ def simulate(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, p
         r = np.array([reserve[k] for k, w in zip(steps_block, window) if w])
         baseline = corrected_baseline(plan.charge_kw[window] - plan.discharge_kw[window],
                                       (load_a - pv_a) - (load_f[window] - pv_f[window]),
-                                      r, p["max_charge_kw"], p["max_discharge_kw"])
+                                      r / (1 - margin),  # held capacity: the margin is kept for FCR
+                                      p["max_charge_kw"], p["max_discharge_kw"])
         offset = int((idx[0] - pd.Timestamp(day, tz=TIMEZONE)).total_seconds())
         f = np.concatenate([frequency(day), frequency(target)])[offset:offset + len(idx) * STEP_S]
         activation = fcr_activation(f)

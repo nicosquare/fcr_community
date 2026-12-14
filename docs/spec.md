@@ -491,3 +491,8 @@ This repo:
     separate δ^P and δ^E stay a later option (`oel/papers/epita-refinement.md`).
     A block keeps the δ it was sold with. FIX runs each δ of the grid as
     `controller.name = "FIX"`, `controller.margin = δ`; NOM is δ = 0.
+    Forecast-error corrections (decision 20) are clipped to P − H_b, not
+    P − R_b, so the unsold headroom stays for FCR: clipped to P − R_b, a
+    week check (4–10 Dec 2023, cn-06) had the batteries absorb more error
+    as δ grew and sit at ≤ 6 % SOC 18 % of the time at δ = 0, 25 % at 0.1
+    and 31 % at 0.3, with 27, 38 and 40 of 42 blocks non-delivered.
