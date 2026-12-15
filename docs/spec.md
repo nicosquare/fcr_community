@@ -156,6 +156,18 @@ This repo:
   deviations in 1,022 of 1,556 events and F4 in 302 of 618, so RTE would
   notify within days. NOM is not deliverable; it is the reference for the
   margins.
+  FIX test year (decision 22, δ ∈ {0, .05, .10, .15, .20, .30}, 72 runs
+  on cn-06, same 2,010 blocks; δ = 0 reproduces NOM exactly): non-delivery
+  60.6, 60.0, 59.6, 59.7, 59.1 and 55.8 %; mean R 218, 206, 195, 184, 172
+  and 150 kW; revenue 7,741, 7,348, 6,955, 6,562, 6,169 and 5,379 EUR.
+  Undelivered energy falls with what is sold (about 54 kWh per kW of mean
+  R at every δ) and the p90 worst power shortfall stays 17-19 %, so a
+  fixed margin sells less without making each kW more reliable; summer
+  gains most (June 44 to 33 %, July 63 to 48 % at δ = 0.3). Failures come
+  from energy drift between daily plans: intraday re-planning is next.
+  The first 3 days of each month fail more (64.6 against 60.2 % at
+  δ = 0): the 50 % SOC restart of monthly chunks costs about half a point
+  over the year.
 - RL training, evaluation runs, bootstrap and figures.
 - `configs/`: community sizes, seeds, margin grid, data periods.
 - `data/` (gitignored): downloaded inputs, never committed; TransnetBW and
