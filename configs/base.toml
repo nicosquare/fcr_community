@@ -11,8 +11,9 @@ efficiency = 0.94
 soc_limits = [0.05, 0.95]
 
 [controller]  # decisions 11 and 21
-name = "NOM"
+name = "NOM"         # NOM or FIX
 gamma_hours = 0.0
+margin = 0.0         # FIX: share of held capacity not sold, delta in [0, 1) (decision 22)
 
 [period]  # inclusive; the load year is 2023-11-01 to 2024-10-31 (decision 13)
 start = 2023-11-03

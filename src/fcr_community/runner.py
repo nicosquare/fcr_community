@@ -93,7 +93,8 @@ def clock_frequency(day: date, values: np.ndarray, source_day: date) -> np.ndarr
 
 def corrected_baseline(planned: np.ndarray, forecast_error: np.ndarray, reserve: np.ndarray,
                        max_charge: np.ndarray, max_discharge: np.ndarray) -> np.ndarray:
-    """Decision 20, charge-positive kW: the plan minus the net-load forecast error, within P - r."""
+    """Decisions 20 and 22, charge-positive kW: the plan minus the net-load forecast error,
+    within P minus the held reserve."""
 
     return np.clip(planned - forecast_error, -(max_discharge - reserve), max_charge - reserve)
 
@@ -105,7 +106,7 @@ def _block(t: pd.Timestamp) -> tuple[date, int]:
 def simulate(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, pd.Series],
              block_prices: pd.DataFrame, frequency: Callable[[date], np.ndarray], start: date, end: date,
              *, retail: Mapping[str, float], gamma_hours: float = 0.0,
-             threads: int = 1) -> tuple[pd.DataFrame, dict[str, np.ndarray]]:
+             margin: float = 0.0, threads: int = 1) -> tuple[pd.DataFrame, dict[str, np.ndarray]]:
     """Per-block results and 15-min flows (net grid kW and stored kWh per member)."""
 
     batteries = [m.battery for m in members]
@@ -138,6 +139,7 @@ def simulate(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, p
             shared_price_eur_per_kwh=np.full(n, retail["shared"]),
             block_of_step=np.array([keys.index(k) for k in steps_block]),
             capacity_price_eur_per_mw=price, fixed_reserve_kw=fixed, gamma_hours=gamma_hours,
+            reserve_margin=np.full(len(keys), margin),  # FIX: one delta, so sold blocks keep theirs
         ), threads=threads, highs_options=SOLVER)
         for i, k in enumerate(keys):
             reserve[k] = plan.member_reserve_kw[i]  # shares may be re-split before a block starts (decision 8)
@@ -153,7 +155,8 @@ def simulate(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, p
         r = np.array([reserve[k] for k, w in zip(steps_block, window) if w])
         baseline = corrected_baseline(plan.charge_kw[window] - plan.discharge_kw[window],
                                       (load_a - pv_a) - (load_f[window] - pv_f[window]),
-                                      r, p["max_charge_kw"], p["max_discharge_kw"])
+                                      r / (1 - margin),  # held capacity: the margin is kept for FCR
+                                      p["max_charge_kw"], p["max_discharge_kw"])
         offset = int((idx[0] - pd.Timestamp(day, tz=TIMEZONE)).total_seconds())
         f = np.concatenate([frequency(day), frequency(target)])[offset:offset + len(idx) * STEP_S]
         activation = fcr_activation(f)
@@ -233,8 +236,9 @@ def _commit(path: Path) -> str:
 
 def run(config: dict, out: Path, data: Path = Path("data"), threads: int = 1) -> pd.DataFrame:
     c = config
-    if c["controller"]["name"] != "NOM":
-        raise NotImplementedError("first runner version: NOM only (decision 21)")
+    name = c["controller"]["name"]
+    if name not in ("NOM", "FIX"):
+        raise NotImplementedError(f"controller {name}: the runner has NOM and FIX (decision 22)")
     curves, pv = load_inputs(data)
     members = draw_members(split_curves(curves.columns)[c["community"]["households"]], c["community"]["size"],
                            c["community"]["seed"], mixed=c["community"]["mixed"],
@@ -251,7 +255,8 @@ def run(config: dict, out: Path, data: Path = Path("data"), threads: int = 1) ->
 
     blocks, flows = simulate(members, curves, pv, read_block_prices(data / "fcr_prices" / "fr_block_prices.csv"),
                              frequency, start, end, retail=c["prices"],
-                             gamma_hours=c["controller"]["gamma_hours"], threads=threads)
+                             gamma_hours=c["controller"]["gamma_hours"],
+                             margin=c["controller"]["margin"] if name == "FIX" else 0.0, threads=threads)
     out.mkdir(parents=True, exist_ok=True)
     blocks.to_csv(out / "blocks.csv", index=False)
     np.savez_compressed(out / "flows.npz", **flows)

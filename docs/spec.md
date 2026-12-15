@@ -113,7 +113,8 @@ synthetic fixtures; component PRs add a walkthrough notebook under
 - Done (PR #79): fixed offers in the planner may be partly unheld
   (`unheld_kw`, penalised), so rolling plans stay feasible after forecast
   errors.
-- Next: scenarios (SAA); margin policies FIX and STAT.
+- Done (PR #81): `reserve_margin` per block in the planner (decision 22).
+- Next: scenarios (SAA); margin policy STAT.
 - Generators for frequency, unavailability and forecast errors.
 
 This repo:
@@ -482,3 +483,21 @@ This repo:
     aggregator to reach 1 MW, decision 10); an offer sold the day before
     that the batteries can no longer hold stays committed in the replay
     and the plan reports the unheld part (OEL PR #79, merged).
+22. **What a margin δ means** (2026-12-15): the margin is the share of
+    the capacity the batteries hold that is not sold. The planner keeps
+    power and energy headroom for the held capacity H_b = R_b / (1 − δ_b)
+    and offers R_b, so every reserve term in its headroom constraints is
+    scaled by 1 / (1 − δ_b) (OEL PR #81). One δ covers power and energy;
+    separate δ^P and δ^E stay a later option (`oel/papers/epita-refinement.md`).
+    A block keeps the δ it was sold with. FIX runs each δ of the grid as
+    `controller.name = "FIX"`, `controller.margin = δ`; NOM is δ = 0.
+    Forecast-error corrections (decision 20) are clipped to P − H_b, not
+    P − R_b, so the unsold headroom stays for FCR: clipped to P − R_b, a
+    week check (4–10 Dec 2023, cn-06) had the batteries absorb more error
+    as δ grew and sit at ≤ 6 % SOC 18 % of the time at δ = 0, 25 % at 0.1
+    and 31 % at 0.3, with 27, 38 and 40 of 42 blocks non-delivered.
+    Clipped to P − H_b, the same week gives 27, 28 and 31 non-delivered
+    blocks and 18, 18 and 20 % of the time at ≤ 6 % SOC: the margin no
+    longer hurts but barely helps, since failures come from energy drift
+    between daily plans (worst e_p rises from about 2 % to 21 % over the
+    week at every δ), which a power margin does not restore.
