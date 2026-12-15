@@ -85,3 +85,16 @@ def test_first_weeks_of_the_load_year_are_flagged():
     assert load_history_is_real(date(2023, 11, 30))
     assert load_history_is_real(date(2019, 6, 12))
     assert not load_history_is_real(date(2019, 11, 6))  # maps onto Nov 2023
+
+
+def test_decay_fit_recovers_an_ar1_error():
+    from fcr_community.forecasts import fit_decay_hours
+
+    rng = np.random.default_rng(0)
+    rho, series = np.exp(-1 / 3.0), []  # tau = 3 h
+    for _ in range(200):
+        e = np.zeros((24, 5))
+        for h in range(1, 24):
+            e[h] = rho * e[h - 1] + rng.normal(size=5)
+        series.append(e)
+    assert abs(fit_decay_hours(series) - 3.0) < 0.3
