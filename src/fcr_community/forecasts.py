@@ -13,7 +13,8 @@
 * ``net_error_decay_hours`` (decision 23): decay time tau of the weight
   w_k = exp(-k / tau) that intraday re-plans give the last hour's measured
   net-load error at lead k hours, fitted on the training households.
-  ``uv run python -m fcr_community.forecasts`` refits it (about 40 min).
+  ``uv run python -m fcr_community.forecasts [workers]`` refits it
+  (about 1 h on one core).
 * ``load_history_is_real``: False for days whose 28-day history falls
   before the start of the load year, where it wraps to the end of that
   year; such days are not used for testing.
@@ -160,16 +161,26 @@ def fit_decay_hours(errors: Sequence[np.ndarray], max_lead_hours: int = 12) -> f
 
 
 def net_error_decay_hours(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, pd.Series],
-                          days: Sequence[date]) -> float:
-    return fit_decay_hours([hourly_net_errors(members, curves, pv, d) for d in days if load_history_is_real(d)])
+                          days: Sequence[date], workers: int = 1) -> float:
+    days = [d for d in days if load_history_is_real(d)]
+    if workers == 1:
+        return fit_decay_hours([hourly_net_errors(members, curves, pv, d) for d in days])
+    from concurrent.futures import ProcessPoolExecutor
+    from functools import partial
+
+    with ProcessPoolExecutor(workers) as pool:  # days are independent
+        return fit_decay_hours(list(pool.map(partial(hourly_net_errors, members, curves, pv), days, chunksize=4)))
 
 
 if __name__ == "__main__":
+    import sys
+
     from fcr_community.community import draw_members, load_inputs, split_curves
 
     curves, pv = load_inputs(Path("data"))
     train = split_curves(curves.columns)["train"]
     members = draw_members(train, len(train), seed=0)
     days = [date(2023, 11, 2) + timedelta(days=i) for i in range(365)]
-    print(f"tau = {net_error_decay_hours(members, curves, pv, days):.2f} h "
+    workers = int(sys.argv[1]) if len(sys.argv) > 1 else 1
+    print(f"tau = {net_error_decay_hours(members, curves, pv, days, workers):.2f} h "
           f"({len(train)} training households, {days[0]} to {days[-1]})")
