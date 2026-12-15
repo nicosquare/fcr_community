@@ -6,6 +6,7 @@ from datetime import date
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from fcr_community.community import draw_members
 from fcr_community.runner import (
@@ -54,7 +55,8 @@ def test_overrides_read_toml_values_and_reject_unknown_keys():
         raise AssertionError("typo accepted")
 
 
-def test_two_days_carry_the_battery_state_and_deliver_mild_frequency():
+@pytest.mark.parametrize("replan", [{}, {"replan_hours": 1.0, "decay_hours": 2.0}])  # daily; hourly (decision 23)
+def test_two_days_carry_the_battery_state_and_deliver_mild_frequency(replan):
     local = pd.date_range(pd.Timestamp("2023-11-01", tz="Europe/Paris"), periods=48 * 7 * 10, freq="30min")
     curves = pd.DataFrame({"a": 400.0 + 200 * (local.hour >= 18), "b": 300.0}, index=local.tz_convert("UTC"))
     pv = {y: pd.Series(np.clip(np.sin((t.hour - 6) / 12 * np.pi), 0, None) * 800,
@@ -67,7 +69,7 @@ def test_two_days_carry_the_battery_state_and_deliver_mild_frequency():
     members = draw_members(["a", "b"], 2, seed=1)
 
     blocks, flows = simulate(members, curves, pv, prices, frequency, date(2023, 12, 6), date(2023, 12, 7),
-                             retail={"import": 0.1361, "shared": 0.0437, "export": 0.011})
+                             retail={"import": 0.1361, "shared": 0.0437, "export": 0.011}, **replan)
 
     assert len(blocks) == 12 and (blocks["reserve_kw"] > 0).all()
     assert not blocks["non_delivery"].any() and np.nanmax(blocks["e_e"]) < 1e-9

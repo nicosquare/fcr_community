@@ -8,6 +8,11 @@ follows its planned baseline plus its own forecast error (actual minus
 forecast net load), clipped to the power its reserve leaves (decision 20);
 SOC limits clamp it in the replay and the rest goes to the grid.
 
+Decision 23: between 08:00 plans the planner re-plans every ``replan_hours``
+from the actual stored energy (sold offers fixed, the 08:00 end-of-horizon
+energy kept), optionally with the last hour's measured net-load error added
+to the load forecast; ``replan_hours = 24`` is the once-a-day runner.
+
 FCR delivery is measured against the baseline the battery could follow at
 that moment, so a battery held at a SOC limit by its own load counts as an
 FCR shortfall only in the direction FCR asks for.
@@ -26,6 +31,7 @@ import json
 import subprocess
 import tomllib
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -103,16 +109,40 @@ def _block(t: pd.Timestamp) -> tuple[date, int]:
     return t.date(), t.hour // BLOCK_HOURS
 
 
+def _joined(parts: Sequence) -> object:
+    """One replay from consecutive pieces (each starts where the previous one ended)."""
+
+    if len(parts) == 1:
+        return parts[0]
+    return replace(parts[0],
+                   capacity_kw=np.concatenate([q.capacity_kw for q in parts]),
+                   shares=np.vstack([q.shares for q in parts]),
+                   participant_requested_kw=np.vstack([q.participant_requested_kw for q in parts]),
+                   participant_delivered_kw=np.vstack([q.participant_delivered_kw for q in parts]),
+                   stored_energy_kwh=np.vstack([q.stored_energy_kwh[:-1] for q in parts]
+                                               + [parts[-1].stored_energy_kwh[-1:]]))
+
+
 def simulate(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, pd.Series],
              block_prices: pd.DataFrame, frequency: Callable[[date], np.ndarray], start: date, end: date,
-             *, retail: Mapping[str, float], gamma_hours: float = 0.0,
-             margin: float = 0.0, threads: int = 1) -> tuple[pd.DataFrame, dict[str, np.ndarray]]:
-    """Per-block results and 15-min flows (net grid kW and stored kWh per member)."""
+             *, retail: Mapping[str, float], gamma_hours: float = 0.0, margin: float = 0.0,
+             replan_hours: float = 24.0, decay_hours: float | None = None,
+             threads: int = 1) -> tuple[pd.DataFrame, dict[str, np.ndarray]]:
+    """Per-block results and 15-min flows (net grid kW and stored kWh per member).
+
+    Decision 23: the plan is redone every ``replan_hours`` (24: once a day at 08:00) from
+    the actual stored energy, sold offers fixed, toward the 08:00 plan's end-of-horizon
+    energy; with ``decay_hours`` each re-plan adds the last hour's measured net-load error
+    to the load forecast, weighted exp(-k / decay_hours) at lead k hours.
+    """
 
     batteries = [m.battery for m in members]
     if any(b is None for b in batteries):
         # shortcut: members without a battery are not in the planner yet; add them for the mixed case
         raise NotImplementedError("every member needs a battery")
+    piece = round(replan_hours * 4)
+    if piece < 1 or piece > 96:
+        raise ValueError("replan_hours must be between 0.25 and 24")
     p = {k: np.array([getattr(b, k) for b in batteries]) for k in (
         "capacity_kwh", "max_charge_kw", "max_discharge_kw", "charge_efficiency",
         "discharge_efficiency", "min_soc", "max_soc")}
@@ -121,6 +151,7 @@ def simulate(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, p
     stored = np.array([b.initial_soc for b in batteries]) * p["capacity_kwh"]
     reserve, committed, unheld, offered_at = {}, {}, {}, {}
     rows, times, net, energy = [], [], [], []
+    recent = np.zeros((0, len(members)))  # measured net-load errors of the last steps (decision 23)
 
     day = start - timedelta(days=1)  # warm-up: no reserve before ``start``
     while day <= end:
@@ -128,79 +159,104 @@ def simulate(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, p
         index, load_f, pv_f = forecast_inputs(members, curves, pv, target)
         steps_block = [_block(t) for t in index]
         keys = list(dict.fromkeys(steps_block))
-        fixed = np.array([committed.get(k, 0.0) if k[0] == day else np.nan for k in keys])
         price = np.zeros(len(keys))
         price[[i for i, k in enumerate(keys) if k[0] == target]] = forecast_block_prices(block_prices, target)
         n = len(index)
-        plan = solve_community_mpc(CommunityMPCProblem(
-            batteries=batteries, initial_kwh=stored, load_kw=load_f, pv_kw=pv_f,
-            import_price_eur_per_kwh=np.full(n, retail["import"]),
-            export_price_eur_per_kwh=np.full(n, retail["export"]),
-            shared_price_eur_per_kwh=np.full(n, retail["shared"]),
-            block_of_step=np.array([keys.index(k) for k in steps_block]),
-            capacity_price_eur_per_mw=price, fixed_reserve_kw=fixed, gamma_hours=gamma_hours,
-            reserve_margin=np.full(len(keys), margin),  # FIX: one delta, so sold blocks keep theirs
-        ), threads=threads, highs_options=SOLVER)
-        for i, k in enumerate(keys):
-            reserve[k] = plan.member_reserve_kw[i]  # shares may be re-split before a block starts (decision 8)
-            unheld[k] = plan.unheld_kw[i]
-            if k[0] == target:
-                committed[k], offered_at[k] = plan.reserve_kw[i], price[i]
-
-        window = index < issue_time(target)
-        idx = index[window]
+        idx = index[index < issue_time(target)]
+        n_w = len(idx)
         actual_index, load_a, pv_a = member_series(members, curves, pv, [day, target])
         sel = actual_index.get_indexer(idx)
         load_a, pv_a = load_a[sel], pv_a[sel]
-        r = np.array([reserve[k] for k, w in zip(steps_block, window) if w])
-        baseline = corrected_baseline(plan.charge_kw[window] - plan.discharge_kw[window],
-                                      (load_a - pv_a) - (load_f[window] - pv_f[window]),
-                                      r / (1 - margin),  # held capacity: the margin is kept for FCR
-                                      p["max_charge_kw"], p["max_discharge_kw"])
         offset = int((idx[0] - pd.Timestamp(day, tz=TIMEZONE)).total_seconds())
-        f = np.concatenate([frequency(day), frequency(target)])[offset:offset + len(idx) * STEP_S]
+        f = np.concatenate([frequency(day), frequency(target)])[offset:offset + n_w * STEP_S]
         activation = fcr_activation(f)
+        first = {k: steps_block.index(k) for k in keys}
+        last = {k: j for j, k in enumerate(steps_block[:n_w])}
+        end_kwh = stored.copy()  # the 08:00 plan's end-of-horizon target, kept by its re-plans
+        parts = {}
 
-        pos = 0
-        for k in dict.fromkeys(b for b, w in zip(steps_block, window) if w):
-            k_steps = sum(1 for b, w in zip(steps_block, window) if w and b == k)
-            s15, s1 = slice(pos, pos + k_steps), slice(pos * STEP_S, (pos + k_steps) * STEP_S)
-            total, held = committed.get(k, 0.0), reserve[k].sum()
-            # the committed R stands; members split it as planned even when the plan could not hold it all
-            shares = (reserve[k] / held if held > 0 else np.zeros_like(reserve[k]))[None, :]
-            base_1s = np.repeat(baseline[s15], STEP_S, axis=0)
-            rep = replay_community(activation[s1], dt_s=1.0, batteries=batteries, shares=shares,
-                                   capacity_kw=total, baseline_kw=base_1s,
-                                   product_steps=k_steps * STEP_S, stored_kwh=stored)
-            before = rep.stored_energy_kwh[:-1]
-            hi = np.minimum(p["max_charge_kw"], (e_max - before) / p["charge_efficiency"] * 3600)
-            lo = -np.minimum(p["max_discharge_kw"], (before - e_min) * p["discharge_efficiency"] * 3600)
-            requested = total * activation[s1]  # upward positive
-            delivered = -(rep.participant_delivered_kw - np.clip(base_1s, lo, hi)).sum(axis=1)
-            view = SimpleNamespace(dt_s=1.0, capacity_kw=rep.capacity_kw, requested_kw=requested,
-                                   delivered_kw=delivered, error_kw=requested - delivered,
-                                   readiness_shortfall_kw=rep.readiness_shortfall_kw,
-                                   available_kw=rep.available_kw)
-            stored = rep.stored_energy_kwh[-1]
-            if start <= k[0] <= end:
-                metrics = {m: v[0] for m, v in delivery_metrics(view, product_steps=k_steps * STEP_S).items()}
-                # shortcut: events whose window crosses 08:00 are skipped; check across windows if F2/F4 matter
-                events = performance_events(f[s1], delivered, total, dt_s=1.0) if total > 0 else []
-                rows.append({
-                    "start": idx[pos], "hours": k_steps / 4, "reserve_kw": total, "unheld_kw": unheld[k],
-                    "price_forecast_eur_per_mw": offered_at.get(k, 0.0),
-                    "price_eur_per_mw": actual_price.get(k, np.nan),
-                    "revenue_eur": total / 1000 * actual_price.get(k, np.nan),
-                    **metrics,
-                    **{f"{c}_{kind}": sum(e.check == c and (kind == "events" or e.deviation) for e in events)
-                       for c in ("F2", "F4") for kind in ("events", "deviations")},
-                    "load_history_is_real": load_history_is_real(k[0]),
-                })
-                battery_15 = rep.participant_delivered_kw.reshape(k_steps, STEP_S, -1).mean(axis=1)
-                times.append(idx[s15])
-                net.append(load_a[s15] - pv_a[s15] + battery_15)
-                energy.append(rep.stored_energy_kwh[:-1:STEP_S])
-            pos += k_steps
+        step = n_w if piece == 96 else piece  # 24 h: one plan per window, also on 23/25-h days
+        for s0 in range(0, n_w, step):
+            sub = list(dict.fromkeys(steps_block[s0:]))
+            load_s = load_f[s0:].copy()
+            if decay_hours and len(recent):
+                lead = np.arange(n - s0) // 4 + 1
+                load_s += np.exp(-lead / decay_hours)[:, None] * recent.mean(axis=0)
+            plan = solve_community_mpc(CommunityMPCProblem(
+                batteries=batteries, initial_kwh=stored, load_kw=load_s, pv_kw=pv_f[s0:],
+                import_price_eur_per_kwh=np.full(n - s0, retail["import"]),
+                export_price_eur_per_kwh=np.full(n - s0, retail["export"]),
+                shared_price_eur_per_kwh=np.full(n - s0, retail["shared"]),
+                block_of_step=np.array([sub.index(k) for k in steps_block[s0:]]),
+                capacity_price_eur_per_mw=np.array([price[keys.index(k)] for k in sub]),
+                fixed_reserve_kw=np.array([np.nan if s0 == 0 and k[0] == target else committed.get(k, 0.0)
+                                           for k in sub]),
+                gamma_hours=gamma_hours, final_kwh_min=end_kwh,
+                reserve_margin=np.full(len(sub), margin),  # FIX: one delta, so sold blocks keep theirs
+            ), threads=threads, highs_options=SOLVER)
+            for i, k in enumerate(sub):
+                # shortcut: a running block keeps its shares but the re-plan may split its R
+                # differently; fix member reserves in the planner if this mismatch matters
+                if first[k] >= s0:  # shares are set until a block starts (decision 8)
+                    reserve[k], unheld[k] = plan.member_reserve_kw[i], plan.unheld_kw[i]
+                if s0 == 0 and k[0] == target:
+                    committed[k], offered_at[k] = plan.reserve_kw[i], price[keys.index(k)]
+
+            w = slice(s0, min(s0 + step, n_w))
+            rel = slice(0, w.stop - s0)
+            measured = (load_a[w] - pv_a[w]) - (load_f[w] - pv_f[w])
+            r = np.array([reserve[k] for k in steps_block[w]])
+            baseline = corrected_baseline(plan.charge_kw[rel] - plan.discharge_kw[rel],
+                                          (load_a[w] - pv_a[w]) - (load_s[rel] - pv_f[w]),
+                                          r / (1 - margin),  # held capacity: the margin is kept for FCR
+                                          p["max_charge_kw"], p["max_discharge_kw"])
+            recent = np.vstack([recent, measured])[-4:]
+
+            for k in dict.fromkeys(steps_block[w]):
+                j0, j1 = max(first[k], s0), min(last[k] + 1, w.stop)
+                b15, b1 = slice(j0 - s0, j1 - s0), slice(j0 * STEP_S, j1 * STEP_S)
+                total, held = committed.get(k, 0.0), reserve[k].sum()
+                # the committed R stands; members split it as planned even when the plan could not hold it all
+                shares = (reserve[k] / held if held > 0 else np.zeros_like(reserve[k]))[None, :]
+                base_1s = np.repeat(baseline[b15], STEP_S, axis=0)
+                rep = replay_community(activation[b1], dt_s=1.0, batteries=batteries, shares=shares,
+                                       capacity_kw=total, baseline_kw=base_1s,
+                                       product_steps=(j1 - j0) * STEP_S, stored_kwh=stored)
+                before = rep.stored_energy_kwh[:-1]
+                hi = np.minimum(p["max_charge_kw"], (e_max - before) / p["charge_efficiency"] * 3600)
+                lo = -np.minimum(p["max_discharge_kw"], (before - e_min) * p["discharge_efficiency"] * 3600)
+                delivered = -(rep.participant_delivered_kw - np.clip(base_1s, lo, hi)).sum(axis=1)
+                parts.setdefault(k, []).append((rep, delivered))
+                stored = rep.stored_energy_kwh[-1]
+                if j1 <= last[k]:
+                    continue
+                rep = _joined([q for q, _ in parts[k]])
+                delivered = np.concatenate([d for _, d in parts.pop(k)])
+                k_steps = last[k] + 1 - first[k]
+                s15, s1 = slice(first[k], last[k] + 1), slice(first[k] * STEP_S, (last[k] + 1) * STEP_S)
+                requested = total * activation[s1]  # upward positive
+                view = SimpleNamespace(dt_s=1.0, capacity_kw=rep.capacity_kw, requested_kw=requested,
+                                       delivered_kw=delivered, error_kw=requested - delivered,
+                                       readiness_shortfall_kw=rep.readiness_shortfall_kw,
+                                       available_kw=rep.available_kw)
+                if start <= k[0] <= end:
+                    metrics = {m: v[0] for m, v in delivery_metrics(view, product_steps=k_steps * STEP_S).items()}
+                    # shortcut: events whose window crosses 08:00 are skipped; check across windows if F2/F4 matter
+                    events = performance_events(f[s1], delivered, total, dt_s=1.0) if total > 0 else []
+                    rows.append({
+                        "start": idx[first[k]], "hours": k_steps / 4, "reserve_kw": total, "unheld_kw": unheld[k],
+                        "price_forecast_eur_per_mw": offered_at.get(k, 0.0),
+                        "price_eur_per_mw": actual_price.get(k, np.nan),
+                        "revenue_eur": total / 1000 * actual_price.get(k, np.nan),
+                        **metrics,
+                        **{f"{c}_{kind}": sum(e.check == c and (kind == "events" or e.deviation) for e in events)
+                           for c in ("F2", "F4") for kind in ("events", "deviations")},
+                        "load_history_is_real": load_history_is_real(k[0]),
+                    })
+                    battery_15 = rep.participant_delivered_kw.reshape(k_steps, STEP_S, -1).mean(axis=1)
+                    times.append(idx[s15])
+                    net.append(load_a[s15] - pv_a[s15] + battery_15)
+                    energy.append(rep.stored_energy_kwh[:-1:STEP_S])
         day = target
 
     flows = {"time": np.concatenate([t.tz_convert("UTC").as_unit("s").asi8 for t in times]),
@@ -256,7 +312,10 @@ def run(config: dict, out: Path, data: Path = Path("data"), threads: int = 1) ->
     blocks, flows = simulate(members, curves, pv, read_block_prices(data / "fcr_prices" / "fr_block_prices.csv"),
                              frequency, start, end, retail=c["prices"],
                              gamma_hours=c["controller"]["gamma_hours"],
-                             margin=c["controller"]["margin"] if name == "FIX" else 0.0, threads=threads)
+                             margin=c["controller"]["margin"] if name == "FIX" else 0.0,
+                             replan_hours=c["controller"]["replan_hours"],
+                             decay_hours=c["controller"]["decay_hours"] if c["controller"]["forecast_update"] else None,
+                             threads=threads)
     out.mkdir(parents=True, exist_ok=True)
     blocks.to_csv(out / "blocks.csv", index=False)
     np.savez_compressed(out / "flows.npz", **flows)

@@ -14,6 +14,9 @@ soc_limits = [0.05, 0.95]
 name = "NOM"         # NOM or FIX
 gamma_hours = 0.0
 margin = 0.0         # FIX: share of held capacity not sold, delta in [0, 1) (decision 22)
+replan_hours = 1.0   # decision 23; 24 = once a day at 08:00
+forecast_update = true  # add the last hour's measured net-load error to the load forecast
+decay_hours = 0.0    # its decay time, fitted on the training households (fill in from the fit)
 
 [period]  # inclusive; the load year is 2023-11-01 to 2024-10-31 (decision 13)
 start = 2023-11-03
