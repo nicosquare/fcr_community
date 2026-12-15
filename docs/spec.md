@@ -515,3 +515,21 @@ This repo:
     longer hurts but barely helps, since failures come from energy drift
     between daily plans (worst e_p rises from about 2 % to 21 % over the
     week at every δ), which a power margin does not restore.
+23. **Intraday re-planning** (2026-12-15): the FIX year showed failures
+    come from energy drift between daily plans (Code split, FIX test
+    year). The planner now runs every hour from the actual stored energy;
+    the 08:00 solve is the hourly one that also sells D+1's blocks.
+    (1) A re-plan may change the battery baselines and the shares of
+    blocks not yet started (decision 8); shares of a running block stay
+    fixed (decision 7) and offers sold stay fixed (no intraday FCR market).
+    (2) Cadence `controller.replan_hours = 1`; a December-week check
+    compares 4 h, 1 h and 15 min before the year grid. (3) Forecasts: each
+    re-plan adds the last hour's measured net-load error e per member to
+    the 08:00 D-1 load forecast, faded with lead time k as w_k e; the
+    decay is fitted on the training households (decision 13). Net load
+    mixes load and PV errors, as the meter does. The week check also runs
+    hourly re-plans without the update. (4) Each re-plan runs to the end
+    of the current horizon with the end-of-horizon energy target of the
+    last 08:00 plan, so drift within a day is recharged; that target
+    resets at each 08:00, so a fixed end SOC (e.g. 50 %) is a later
+    sensitivity check if drift carries across 08:00.
