@@ -168,6 +168,13 @@ This repo:
   The first 3 days of each month fail more (64.6 against 60.2 % at
   δ = 0): the 50 % SOC restart of monthly chunks costs about half a point
   over the year.
+  Intraday test year (decision 23, hourly re-plans, 24 runs on cn-03,
+  same 2,010 blocks): non-delivery 9.1 % without the forecast update and
+  5.5 % with it (NOM 60.6 %); mean R 222 and 220 kW; revenue 7,780 and
+  7,745 EUR; undelivered 946 and 445 kWh (NOM 11,803). With the update
+  months range 1-9 % except January (17 %, 12 % without). Grid import
+  rises from 51 to 62 MWh and export from 333 to 344 MWh (all blocks),
+  not yet valued in EUR.
 - RL training, evaluation runs, bootstrap and figures.
 - `configs/`: community sizes, seeds, margin grid, data periods.
 - `data/` (gitignored): downloaded inputs, never committed; TransnetBW and
@@ -533,3 +540,9 @@ This repo:
     last 08:00 plan, so drift within a day is recharged; that target
     resets at each 08:00, so a fixed end SOC (e.g. 50 %) is a later
     sensitivity check if drift carries across 08:00.
+    Fitted decay τ = 3.6 h (w_k = exp(-k/τ), 250 training households,
+    2023-11-02 to 2024-10-31). Week check (4-10 Dec 2023, 42 blocks,
+    failed / undelivered kWh): daily 27 / 252, 4 h + update 6 / 27,
+    1 h without update 3 / 17, 1 h + update 4 / 35, 15 min + update
+    4 / 29. 15 min gains nothing over 1 h at about 4 times the solves, so
+    the year runs hourly, with and without the update (Code split).
