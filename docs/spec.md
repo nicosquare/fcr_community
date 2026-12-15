@@ -114,8 +114,8 @@ synthetic fixtures; component PRs add a walkthrough notebook under
   (`unheld_kw`, penalised), so rolling plans stay feasible after forecast
   errors.
 - Done (PR #81): `reserve_margin` per block in the planner (decision 22).
-- Done (PR #82): member reserves clipped at zero (solver tolerance left
-  -1e-9 kW shares in 3 of 72 FIX runs).
+- Done (PR #82): member reserves clipped at zero (interior point left
+  slightly negative shares in 3 of 72 FIX runs).
 - Next: scenarios (SAA); margin policy STAT.
 - Generators for frequency, unavailability and forecast errors.
 
