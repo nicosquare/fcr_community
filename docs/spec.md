@@ -113,7 +113,7 @@ synthetic fixtures; component PRs add a walkthrough notebook under
 - Done (PR #79): fixed offers in the planner may be partly unheld
   (`unheld_kw`, penalised), so rolling plans stay feasible after forecast
   errors.
-- PR #81 (open): `reserve_margin` per block in the planner (decision 22).
+- Done (PR #81): `reserve_margin` per block in the planner (decision 22).
 - Next: scenarios (SAA); margin policy STAT.
 - Generators for frequency, unavailability and forecast errors.
 
