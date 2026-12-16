@@ -10,7 +10,7 @@ import pytest
 
 from fcr_community.community import draw_members
 from fcr_community.runner import (
-    apply_overrides, clock_frequency, corrected_baseline, pair_frequency_day, simulate,
+    apply_overrides, clock_frequency, corrected_baseline, grid_bill, pair_frequency_day, simulate,
 )
 
 TEST = (date(2020, 4, 1), date(2021, 3, 31))
@@ -55,7 +55,7 @@ def test_overrides_read_toml_values_and_reject_unknown_keys():
         raise AssertionError("typo accepted")
 
 
-@pytest.mark.parametrize("replan", [{}, {"replan_hours": 1.0, "decay_hours": 2.0}])  # daily; hourly (decision 23)
+@pytest.mark.parametrize("replan", [{}, {"replan_hours": 1.0, "decay_hours": 2.0}, {"sell": False}])  # daily; hourly (decision 23); SC
 def test_two_days_carry_the_battery_state_and_deliver_mild_frequency(replan):
     local = pd.date_range(pd.Timestamp("2023-11-01", tz="Europe/Paris"), periods=48 * 7 * 10, freq="30min")
     curves = pd.DataFrame({"a": 400.0 + 200 * (local.hour >= 18), "b": 300.0}, index=local.tz_convert("UTC"))
@@ -71,9 +71,17 @@ def test_two_days_carry_the_battery_state_and_deliver_mild_frequency(replan):
     blocks, flows = simulate(members, curves, pv, prices, frequency, date(2023, 12, 6), date(2023, 12, 7),
                              retail={"import": 0.1361, "shared": 0.0437, "export": 0.011}, **replan)
 
-    assert len(blocks) == 12 and (blocks["reserve_kw"] > 0).all()
-    assert not blocks["non_delivery"].any() and np.nanmax(blocks["e_e"]) < 1e-9
+    sold = blocks["reserve_kw"] > 0
+    assert len(blocks) == 12 and (sold.all() if replan.get("sell", True) else not sold.any())
+    assert not blocks["non_delivery"].any() and not (blocks["e_e"] > 1e-9).any()  # NaN: nothing sold
     assert flows["net_kw"].shape == flows["stored_kwh"].shape == (192, 2)
     assert (np.diff(flows["time"]) == 900).all()  # one continuous run across midnight and 08:00
     capacity = np.array([m.battery.capacity_kwh for m in members])
     assert (flows["stored_kwh"] >= 0.05 * capacity - 1e-9).all() and (flows["stored_kwh"] <= 0.95 * capacity + 1e-9).all()
+
+
+def test_grid_bill_nets_member_meters_inside_the_community():
+    net = np.array([[2.0, -1.0], [-4.0, 0.0]])  # kW per 15 min: a imports 2, b exports 1; then a exports 4
+    bill = grid_bill(net, {"import": 0.2, "shared": 0.05, "export": 0.01})
+    assert bill["import_kwh"] == 0.5 and bill["export_kwh"] == 1.25 and bill["shared_kwh"] == 0.25
+    assert np.isclose(bill["bill_eur"], 0.2 * 0.25 + 0.05 * 0.25 - 0.01 * 1.0)

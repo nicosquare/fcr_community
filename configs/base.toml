@@ -11,7 +11,7 @@ efficiency = 0.94
 soc_limits = [0.05, 0.95]
 
 [controller]  # decisions 11 and 21
-name = "NOM"         # NOM or FIX
+name = "NOM"         # SC (no offers), NOM or FIX
 gamma_hours = 0.0
 margin = 0.0         # FIX: share of held capacity not sold, delta in [0, 1) (decision 22)
 replan_hours = 1.0   # decision 23; 24 = once a day at 08:00

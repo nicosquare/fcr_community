@@ -173,8 +173,18 @@ This repo:
   5.5 % with it (NOM 60.6 %); mean R 222 and 220 kW; revenue 7,780 and
   7,745 EUR; undelivered 946 and 445 kWh (NOM 11,803). With the update
   months range 1-9 % except January (17 %, 12 % without). Grid import
-  rises from 51 to 62 MWh and export from 333 to 344 MWh (all blocks),
-  not yet valued in EUR.
+  rises from 51 to 62 MWh and export from 333 to 344 MWh (all blocks;
+  community net, before member-meter netting).
+  Grid bill (decision 12 on member meters, all blocks, `grid_bill` in
+  the runner; FCR revenue before RTE penalties), SC year on the same
+  members with hourly re-plans and no offers: bill −802 EUR (import 28.2
+  MWh, export 310.9, shared 15.0). FCR revenue − bill and gain over SC:
+  NOM 4,918 / 4,115 EUR (60.6 % non-delivery), FIX δ = 0.3 3,542 /
+  2,740 (55.8 %), hourly 3,535 / 2,732 (9.1 %), hourly + update 3,528 /
+  2,726 (5.5 %), about 55 EUR per member and year. Holding reserve
+  costs about 6.1 k EUR of the 8.9 k EUR revenue: the batteries stay
+  away from full and empty, store less PV (export +48 MWh) and import
+  more in the evening (+49 MWh).
 - RL training, evaluation runs, bootstrap and figures.
 - `configs/`: community sizes, seeds, margin grid, data periods.
 - `data/` (gitignored): downloaded inputs, never committed; TransnetBW and
@@ -293,11 +303,14 @@ This repo:
     once the generators exist.
 12. **Value** (2026-12-09, amended the same day): retail prices,
     netted over the community, all excluding tax (HT) so they compare with
-    FCR revenue. In each 15 min, PV shared inside the community is
-    min(Σ load, Σ PV + battery discharge) and pays only the network charge
-    for self-produced flows (the PV owner's payment is an internal
-    transfer); the rest is imported at the energy price; surplus is
-    exported. Objective: FCR revenue (accepted R_b × capacity price) −
+    FCR revenue. In each 15 min, on member meters (import m_i, export x_i
+    of net load; use behind a member's own meter is not billed), energy
+    shared inside the community is s = min(Σ m_i, Σ x_i) and pays only
+    the network charge for self-produced flows (the producer's payment is
+    an internal transfer); Σ m_i − s is imported at the energy price and
+    Σ x_i − s exported. (Corrected 2026-12-16 to the rule the planner has
+    used since OEL PR #74; the earlier wording min(Σ load, Σ PV + battery
+    discharge) also counted own use.) Objective: FCR revenue (accepted R_b × capacity price) −
     import price × import − network charge × shared PV + export price ×
     export; activation energy passes through the same meters. Residential
     regulated tariff from 1 Aug 2026, collective self-consumption version,
