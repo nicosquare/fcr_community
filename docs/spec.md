@@ -569,6 +569,13 @@ This repo:
     1 h without update 3 / 17, 1 h + update 4 / 35, 15 min + update
     4 / 29. 15 min gains nothing over 1 h at about 4 times the solves, so
     the year runs hourly, with and without the update (Code split).
+    From 2026-12-16 the weight is w_k = exp(-(k/a)^β), a = 3.82 h,
+    β = 1.44 (same households and days): the exponential (β = 1) was too
+    low at 1-3 h (0.76 against a measured 0.85 at 1 h) and too high after
+    6 h; the two-parameter form is within 0.02 of the measured weight at
+    every lead up to 12 h. In operation a and β would be refitted on the
+    community's own rolling meter history; new members start from the
+    pooled fit.
 24. **Development on validation** (2026-12-16): since the runner
     (2026-12-14) every year run used the test households and test
     frequency days, and decisions 22-23 (margins, re-planning, forecast
