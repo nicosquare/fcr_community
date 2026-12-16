@@ -586,3 +586,8 @@ This repo:
     days, so days repeat more than in test); the test year is rerun
     once, after the protocol is frozen (15 Feb). The decay τ (training
     households) and forecast errors are not affected.
+    Validation runs: SC, NOM (daily), hourly without and with the update,
+    and FIX δ ∈ {.05, .10, .15, .20, .30} on top of hourly + update
+    (δ = 0 is hourly + update), 3 communities (seeds 0-2) of 50
+    validation households, 12 monthly runs each: 324 runs on cn-03, the
+    144 non-margin runs first.
