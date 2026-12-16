@@ -58,16 +58,18 @@ the full account of the study; `docs/spec.md` stays the short decision record.
   personal details. `data/`, `results/` and `paper/` stay untracked.
 - Cite a source (link) for every physical or market number in the spec.
 
-## Cluster (`ssh ciai-cpu-1`)
+## Cluster (`ssh ciai-cpu-2`)
 
 Large experiments run on the reserved SLURM allocation reached by
-`ssh ciai-cpu-1` (node cn-06, 128 CPUs, 120 GB, time-limited job).
+`ssh ciai-cpu-2` (node cn-03, 128 CPUs = 64 physical cores, time-limited job;
+ciai-cpu-1 / cn-06 runs other projects: keep this study off it).
 
 - Project: `/nfs-stor/$USER/dev/fcr_community`. uv lives in
   `/nfs-stor/$USER/software/bin`; its PATH entry, cache and Python installs
   are set in `~/.cluster-storage-env`, which non-interactive
-  `ssh ciai-cpu-1 '<cmd>'` also loads (it runs bash, not zsh).
-- At most 32 one-thread solves at a time on the node.
+  `ssh ciai-cpu-2 '<cmd>'` also loads (it runs bash, not zsh).
+- At most 128 one-thread runs at a time (2 per physical core); a run with
+  `--threads k` counts as k.
 - One direction per kind, never edited on both sides:
   - code: GitHub. Write it here, push a branch, then on the cluster
     `git fetch && git switch <branch>`. No code edits on the cluster.

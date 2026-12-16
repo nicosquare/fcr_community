@@ -10,11 +10,11 @@
 
 * ``forecast_block_prices``: each block of D at the same block's price on
   D-1, the latest auction known at 08:00 D-1.
-* ``net_error_decay_hours`` (decision 23): decay time tau of the weight
-  w_k = exp(-k / tau) that intraday re-plans give the last hour's measured
+* ``net_errors``, ``lag_sums``, ``fit_decay`` (decision 23): scale a and shape beta of the weight
+  w_k = exp(-(k / a) ** beta) that intraday re-plans give the last hour's measured
   net-load error at lead k hours, fitted on the training households.
   ``uv run python -m fcr_community.forecasts [workers]`` refits it
-  (about 1 h on one core).
+  and prints the empirical weight per lead (about 1 h on one core).
 * ``load_history_is_real``: False for days whose 28-day history falls
   before the start of the load year, where it wraps to the end of that
   year; such days are not used for testing.
@@ -147,29 +147,41 @@ def hourly_net_errors(members: Sequence[Member], curves: pd.DataFrame, pv: Mappi
     return error.reshape(-1, 4, len(members)).mean(axis=1)
 
 
-def fit_decay_hours(errors: Sequence[np.ndarray], max_lead_hours: int = 12) -> float:
-    """Least-squares tau of e[h + k] ~ exp(-k / tau) e[h], k = 1..max_lead_hours, within each array."""
+def lag_sums(errors: Sequence[np.ndarray], max_lead_hours: int = 12) -> tuple[np.ndarray, np.ndarray]:
+    """sum e[h] e[h + k] and sum e[h]^2 per lead k = 1..max_lead_hours, within each array."""
 
     sxy, sxx = np.zeros(max_lead_hours), np.zeros(max_lead_hours)
     for e in errors:
         for k in range(1, min(max_lead_hours, len(e) - 1) + 1):
             sxy[k - 1] += (e[:-k] * e[k:]).sum()
             sxx[k - 1] += (e[:-k] ** 2).sum()
-    taus = np.geomspace(0.05, 100.0, 4000)
-    w = np.exp(-np.arange(1, max_lead_hours + 1)[None, :] / taus[:, None])
-    return float(taus[np.argmin((w ** 2 * sxx - 2 * w * sxy).sum(axis=1))])
+    return sxy, sxx
 
 
-def net_error_decay_hours(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, pd.Series],
-                          days: Sequence[date], workers: int = 1) -> float:
+def fit_decay(errors: Sequence[np.ndarray], max_lead_hours: int = 12) -> tuple[float, float]:
+    """Least-squares (scale a in hours, shape beta) of e[h + k] ~ exp(-(k / a) ** beta) e[h],
+    k = 1..max_lead_hours, within each array; beta = 1 is an AR(1)-like exponential decay.
+
+    sxy / sxx per lead is the best weight for that lead alone (the empirical decay)."""
+
+    sxy, sxx = lag_sums(errors, max_lead_hours)
+    a, beta = np.meshgrid(np.geomspace(0.05, 100.0, 1000), np.linspace(0.3, 3.0, 271), indexing="ij")
+    k = np.arange(1, max_lead_hours + 1)
+    w = np.exp(-(k / a[..., None]) ** beta[..., None])
+    i = np.unravel_index(np.argmin((w ** 2 * sxx - 2 * w * sxy).sum(axis=-1)), a.shape)
+    return float(a[i]), float(beta[i])
+
+
+def net_errors(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, pd.Series],
+               days: Sequence[date], workers: int = 1) -> list[np.ndarray]:
     days = [d for d in days if load_history_is_real(d)]
     if workers == 1:
-        return fit_decay_hours([hourly_net_errors(members, curves, pv, d) for d in days])
+        return [hourly_net_errors(members, curves, pv, d) for d in days]
     from concurrent.futures import ProcessPoolExecutor
     from functools import partial
 
     with ProcessPoolExecutor(workers) as pool:  # days are independent
-        return fit_decay_hours(list(pool.map(partial(hourly_net_errors, members, curves, pv), days, chunksize=4)))
+        return list(pool.map(partial(hourly_net_errors, members, curves, pv), days, chunksize=4))
 
 
 if __name__ == "__main__":
@@ -182,5 +194,9 @@ if __name__ == "__main__":
     members = draw_members(train, len(train), seed=0)
     days = [date(2023, 11, 2) + timedelta(days=i) for i in range(365)]
     workers = int(sys.argv[1]) if len(sys.argv) > 1 else 1
-    print(f"tau = {net_error_decay_hours(members, curves, pv, days, workers):.2f} h "
-          f"({len(train)} training households, {days[0]} to {days[-1]})")
+    errors = net_errors(members, curves, pv, days, workers)
+    a, beta = fit_decay(errors)
+    sxy, sxx = lag_sums(errors)
+    print(f"a = {a:.2f} h, beta = {beta:.2f} ({len(train)} training households, {days[0]} to {days[-1]})")
+    for k, rho in enumerate(sxy / sxx, start=1):  # empirical weight per lead against the fitted curve
+        print(f"lead {k:2d} h: empirical {rho:.3f}, fitted {np.exp(-(k / a) ** beta):.3f}")
