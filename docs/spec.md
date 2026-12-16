@@ -293,11 +293,14 @@ This repo:
     once the generators exist.
 12. **Value** (2026-12-09, amended the same day): retail prices,
     netted over the community, all excluding tax (HT) so they compare with
-    FCR revenue. In each 15 min, PV shared inside the community is
-    min(Σ load, Σ PV + battery discharge) and pays only the network charge
-    for self-produced flows (the PV owner's payment is an internal
-    transfer); the rest is imported at the energy price; surplus is
-    exported. Objective: FCR revenue (accepted R_b × capacity price) −
+    FCR revenue. In each 15 min, on member meters (import m_i, export x_i
+    of net load; use behind a member's own meter is not billed), energy
+    shared inside the community is s = min(Σ m_i, Σ x_i) and pays only
+    the network charge for self-produced flows (the producer's payment is
+    an internal transfer); Σ m_i − s is imported at the energy price and
+    Σ x_i − s exported. (Corrected 2026-12-16 to the rule the planner has
+    used since OEL PR #74; the earlier wording min(Σ load, Σ PV + battery
+    discharge) also counted own use.) Objective: FCR revenue (accepted R_b × capacity price) −
     import price × import − network charge × shared PV + export price ×
     export; activation energy passes through the same meters. Residential
     regulated tariff from 1 Aug 2026, collective self-consumption version,

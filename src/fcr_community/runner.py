@@ -127,13 +127,14 @@ def simulate(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, p
              block_prices: pd.DataFrame, frequency: Callable[[date], np.ndarray], start: date, end: date,
              *, retail: Mapping[str, float], gamma_hours: float = 0.0, margin: float = 0.0,
              replan_hours: float = 24.0, decay_hours: float | None = None,
-             threads: int = 1) -> tuple[pd.DataFrame, dict[str, np.ndarray]]:
+             sell: bool = True, threads: int = 1) -> tuple[pd.DataFrame, dict[str, np.ndarray]]:
     """Per-block results and 15-min flows (net grid kW and stored kWh per member).
 
     Decision 23: the plan is redone every ``replan_hours`` (24: once a day at 08:00) from
     the actual stored energy, sold offers fixed, toward the 08:00 plan's end-of-horizon
     energy; with ``decay_hours`` each re-plan adds the last hour's measured net-load error
-    to the load forecast, weighted exp(-k / decay_hours) at lead k hours.
+    to the load forecast, weighted exp(-k / decay_hours) at lead k hours. ``sell=False``
+    fixes every offer at 0 (SC: self-consumption only).
     """
 
     batteries = [m.battery for m in members]
@@ -189,7 +190,7 @@ def simulate(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, p
                 shared_price_eur_per_kwh=np.full(n - s0, retail["shared"]),
                 block_of_step=np.array([sub.index(k) for k in steps_block[s0:]]),
                 capacity_price_eur_per_mw=np.array([price[keys.index(k)] for k in sub]),
-                fixed_reserve_kw=np.array([np.nan if s0 == 0 and k[0] == target else committed.get(k, 0.0)
+                fixed_reserve_kw=np.array([np.nan if sell and s0 == 0 and k[0] == target else committed.get(k, 0.0)
                                            for k in sub]),
                 gamma_hours=gamma_hours, final_kwh_min=end_kwh,
                 reserve_margin=np.full(len(sub), margin),  # FIX: one delta, so sold blocks keep theirs
@@ -290,11 +291,21 @@ def _commit(path: Path) -> str:
     return head + ("-dirty" if dirty else "")
 
 
+def grid_bill(net_kw: np.ndarray, retail: Mapping[str, float]) -> dict[str, float]:
+    """Decision 12 on 15-min member meters: shared = min(sum import, sum export) per step."""
+
+    m = np.clip(net_kw, 0.0, None).sum(axis=1) * 0.25
+    x = np.clip(-net_kw, 0.0, None).sum(axis=1) * 0.25
+    s = np.minimum(m, x)
+    bill = retail["import"] * (m - s) + retail["shared"] * s - retail["export"] * (x - s)
+    return {"import_kwh": m.sum(), "export_kwh": x.sum(), "shared_kwh": s.sum(), "bill_eur": bill.sum()}
+
+
 def run(config: dict, out: Path, data: Path = Path("data"), threads: int = 1) -> pd.DataFrame:
     c = config
     name = c["controller"]["name"]
-    if name not in ("NOM", "FIX"):
-        raise NotImplementedError(f"controller {name}: the runner has NOM and FIX (decision 22)")
+    if name not in ("SC", "NOM", "FIX"):
+        raise NotImplementedError(f"controller {name}: the runner has SC, NOM and FIX")
     curves, pv = load_inputs(data)
     members = draw_members(split_curves(curves.columns)[c["community"]["households"]], c["community"]["size"],
                            c["community"]["seed"], mixed=c["community"]["mixed"],
@@ -315,7 +326,7 @@ def run(config: dict, out: Path, data: Path = Path("data"), threads: int = 1) ->
                              margin=c["controller"]["margin"] if name == "FIX" else 0.0,
                              replan_hours=c["controller"]["replan_hours"],
                              decay_hours=c["controller"]["decay_hours"] if c["controller"]["forecast_update"] else None,
-                             threads=threads)
+                             sell=name != "SC", threads=threads)
     out.mkdir(parents=True, exist_ok=True)
     blocks.to_csv(out / "blocks.csv", index=False)
     np.savez_compressed(out / "flows.npz", **flows)
@@ -323,6 +334,7 @@ def run(config: dict, out: Path, data: Path = Path("data"), threads: int = 1) ->
     (out / "meta.json").write_text(json.dumps({
         "config": config, "commit": _commit(root), "oel_commit": _commit(root / "oel"),
         "members": [{"curve": m.curve_id, "pv_kwc": m.pv_kwc, "battery_kwh": m.battery.capacity_kwh} for m in members],
+        "grid": grid_bill(flows["net_kw"], c["prices"]),  # decision 12; FCR revenue is in blocks.csv
         "frequency_days": {str(k): str(v) for k, v in sorted(pairing.items())},
     }, indent=1, default=str))
     return blocks
