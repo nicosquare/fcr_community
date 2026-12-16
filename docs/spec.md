@@ -181,7 +181,9 @@ This repo:
   MWh, export 310.9, shared 15.0). FCR revenue − bill and gain over SC:
   NOM 4,918 / 4,115 EUR (60.6 % non-delivery), FIX δ = 0.3 3,542 /
   2,740 (55.8 %), hourly 3,535 / 2,732 (9.1 %), hourly + update 3,528 /
-  2,726 (5.5 %), about 55 EUR per member and year. Holding reserve
+  2,726 (5.5 %), about 55 EUR per member and year. NOM starts on 2 Nov, the others
+  on 3 Nov; from 3 Nov NOM is 4,944 / 4,142 EUR (+26 EUR, no change in
+  the conclusions). Holding reserve
   costs about 6.1 k EUR of the 8.9 k EUR revenue: the batteries stay
   away from full and empty, store less PV (export +48 MWh) and import
   more in the evening (+49 MWh).
