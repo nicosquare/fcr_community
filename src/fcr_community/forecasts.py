@@ -10,8 +10,8 @@
 
 * ``forecast_block_prices``: each block of D at the same block's price on
   D-1, the latest auction known at 08:00 D-1.
-* ``net_errors``, ``lag_sums``, ``fit_decay_hours`` (decision 23): decay time tau of the weight
-  w_k = exp(-k / tau) that intraday re-plans give the last hour's measured
+* ``net_errors``, ``lag_sums``, ``fit_decay`` (decision 23): scale a and shape beta of the weight
+  w_k = exp(-(k / a) ** beta) that intraday re-plans give the last hour's measured
   net-load error at lead k hours, fitted on the training households.
   ``uv run python -m fcr_community.forecasts [workers]`` refits it
   and prints the empirical weight per lead (about 1 h on one core).
@@ -158,15 +158,18 @@ def lag_sums(errors: Sequence[np.ndarray], max_lead_hours: int = 12) -> tuple[np
     return sxy, sxx
 
 
-def fit_decay_hours(errors: Sequence[np.ndarray], max_lead_hours: int = 12) -> float:
-    """Least-squares tau of e[h + k] ~ exp(-k / tau) e[h], k = 1..max_lead_hours, within each array.
+def fit_decay(errors: Sequence[np.ndarray], max_lead_hours: int = 12) -> tuple[float, float]:
+    """Least-squares (scale a in hours, shape beta) of e[h + k] ~ exp(-(k / a) ** beta) e[h],
+    k = 1..max_lead_hours, within each array; beta = 1 is an AR(1)-like exponential decay.
 
     sxy / sxx per lead is the best weight for that lead alone (the empirical decay)."""
 
     sxy, sxx = lag_sums(errors, max_lead_hours)
-    taus = np.geomspace(0.05, 100.0, 4000)
-    w = np.exp(-np.arange(1, max_lead_hours + 1)[None, :] / taus[:, None])
-    return float(taus[np.argmin((w ** 2 * sxx - 2 * w * sxy).sum(axis=1))])
+    a, beta = np.meshgrid(np.geomspace(0.05, 100.0, 1000), np.linspace(0.3, 3.0, 271), indexing="ij")
+    k = np.arange(1, max_lead_hours + 1)
+    w = np.exp(-(k / a[..., None]) ** beta[..., None])
+    i = np.unravel_index(np.argmin((w ** 2 * sxx - 2 * w * sxy).sum(axis=-1)), a.shape)
+    return float(a[i]), float(beta[i])
 
 
 def net_errors(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, pd.Series],
@@ -192,8 +195,8 @@ if __name__ == "__main__":
     days = [date(2023, 11, 2) + timedelta(days=i) for i in range(365)]
     workers = int(sys.argv[1]) if len(sys.argv) > 1 else 1
     errors = net_errors(members, curves, pv, days, workers)
-    tau = fit_decay_hours(errors)
+    a, beta = fit_decay(errors)
     sxy, sxx = lag_sums(errors)
-    print(f"tau = {tau:.2f} h ({len(train)} training households, {days[0]} to {days[-1]})")
+    print(f"a = {a:.2f} h, beta = {beta:.2f} ({len(train)} training households, {days[0]} to {days[-1]})")
     for k, rho in enumerate(sxy / sxx, start=1):  # empirical weight per lead against the fitted curve
-        print(f"lead {k:2d} h: empirical {rho:.3f}, exp(-k/tau) {np.exp(-k / tau):.3f}")
+        print(f"lead {k:2d} h: empirical {rho:.3f}, fitted {np.exp(-(k / a) ** beta):.3f}")

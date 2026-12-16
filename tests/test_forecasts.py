@@ -88,7 +88,7 @@ def test_first_weeks_of_the_load_year_are_flagged():
 
 
 def test_decay_fit_recovers_an_ar1_error():
-    from fcr_community.forecasts import fit_decay_hours
+    from fcr_community.forecasts import fit_decay
 
     rng = np.random.default_rng(0)
     rho, series = np.exp(-1 / 3.0), []  # tau = 3 h
@@ -97,4 +97,5 @@ def test_decay_fit_recovers_an_ar1_error():
         for h in range(1, 24):
             e[h] = rho * e[h - 1] + rng.normal(size=5)
         series.append(e)
-    assert abs(fit_decay_hours(series) - 3.0) < 0.3
+    a, beta = fit_decay(series)
+    assert abs(a - 3.0) < 0.3 and abs(beta - 1.0) < 0.1  # AR(1): plain exponential

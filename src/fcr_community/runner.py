@@ -127,14 +127,14 @@ def _joined(parts: Sequence) -> object:
 def simulate(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, pd.Series],
              block_prices: pd.DataFrame, frequency: Callable[[date], np.ndarray], start: date, end: date,
              *, retail: Mapping[str, float], gamma_hours: float = 0.0, margin: float = 0.0,
-             replan_hours: float = 24.0, decay_hours: float | None = None,
+             replan_hours: float = 24.0, decay_hours: float | None = None, decay_shape: float = 1.0,
              sell: bool = True, warmup_days: int = 0, threads: int = 1) -> tuple[pd.DataFrame, dict[str, np.ndarray]]:
     """Per-block results and 15-min flows (net grid kW and stored kWh per member).
 
     Decision 23: the plan is redone every ``replan_hours`` (24: once a day at 08:00) from
     the actual stored energy, sold offers fixed, toward the 08:00 plan's end-of-horizon
     energy; with ``decay_hours`` each re-plan adds the last hour's measured net-load error
-    to the load forecast, weighted exp(-k / decay_hours) at lead k hours. ``sell=False``
+    to the load forecast, weighted exp(-(k / decay_hours) ** decay_shape) at lead k hours. ``sell=False``
     fixes every offer at 0 (SC: self-consumption only).
     """
 
@@ -185,7 +185,7 @@ def simulate(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, p
             load_s = load_f[s0:].copy()
             if decay_hours and len(recent):
                 lead = np.arange(n - s0) // 4 + 1
-                load_s += np.exp(-lead / decay_hours)[:, None] * recent.mean(axis=0)
+                load_s += np.exp(-(lead / decay_hours) ** decay_shape)[:, None] * recent.mean(axis=0)
             plan = solve_community_mpc(CommunityMPCProblem(
                 batteries=batteries, initial_kwh=stored, load_kw=load_s, pv_kw=pv_f[s0:],
                 import_price_eur_per_kwh=np.full(n - s0, retail["import"]),
@@ -341,6 +341,7 @@ def run(config: dict, out: Path, data: Path = Path("data"), threads: int = 1) ->
                              margin=c["controller"]["margin"] if name == "FIX" else 0.0,
                              replan_hours=c["controller"]["replan_hours"],
                              decay_hours=c["controller"]["decay_hours"] if c["controller"]["forecast_update"] else None,
+                             decay_shape=c["controller"]["decay_shape"],
                              sell=name != "SC", warmup_days=c["period"]["warmup_days"], threads=threads)
     out.mkdir(parents=True, exist_ok=True)
     blocks.to_csv(out / "blocks.csv", index=False)
