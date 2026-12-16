@@ -141,7 +141,10 @@ This repo:
 - Done: `src/fcr_community/runner.py` and `uv run fcr-run configs/base.toml
   --out results/runs/<name> [--set section.key=value]` (decisions 20, 21):
   08:00 plan, 1 s replay to the next 08:00, SOC carried over; writes
-  `blocks.csv` (R, unheld, prices, revenue, delivery metrics, F2/F4),
+  `blocks.csv` (R, unheld, prices, revenue, delivery metrics, F2/F4;
+  from 2026-12-16 F2/F4 events are found on the whole run and counted in
+  the block where they start, so windows running into the next block are
+  no longer skipped),
   `flows.npz` (15-min net grid kW and stored kWh per member) and
   `meta.json` (config, commits, members, frequency pairing). Daily plan by
   interior point (15 s against 87 s for primal simplex with unheld offers).
@@ -508,7 +511,9 @@ This repo:
     dropped (39 of 366 dates, at most 8 days away, so 39 test frequency
     days are used twice); 29 Feb maps to 28 Feb. Weekdays do not match.
     Each run starts at 50 % SOC with one warm-up day left out of the
-    results, so a long period can run in monthly chunks. One base TOML per
+    results, so a long period can run in monthly chunks (from 2026-12-16
+    the warm-up also sells reserve for `period.warmup_days = 3` more
+    days, so no chunk is scored from a mid-SOC restart). One base TOML per
     experiment (community, battery, controller and margin, dates) with
     command-line overrides; load and PV are held constant within each
     15-min step of the 1 s replay. First version: NOM only.
@@ -544,6 +549,9 @@ This repo:
     (1) A re-plan may change the battery baselines and the shares of
     blocks not yet started (decision 8); shares of a running block stay
     fixed (decision 7) and offers sold stay fixed (no intraday FCR market).
+    From 2026-12-16 the re-plan also keeps each member's reserve of a
+    running block at its share (OEL `fixed_shares`); before, it could
+    plan a different split than the replay used.
     (2) Cadence `controller.replan_hours = 1`; a December-week check
     compares 4 h, 1 h and 15 min before the year grid. (3) Forecasts: each
     re-plan adds the last hour's measured net-load error e per member to
@@ -561,3 +569,13 @@ This repo:
     1 h without update 3 / 17, 1 h + update 4 / 35, 15 min + update
     4 / 29. 15 min gains nothing over 1 h at about 4 times the solves, so
     the year runs hourly, with and without the update (Code split).
+24. **Development on validation** (2026-12-16): since the runner
+    (2026-12-14) every year run used the test households and test
+    frequency days, and decisions 22-23 (margins, re-planning, forecast
+    update, cadence) were chosen on those runs; the 31 Jan milestone asks
+    for validation runs. The test-year numbers in Code split are
+    exploratory. From now on development runs use `households =
+    "validation"` and `frequency.set = "validation"` (2019, 306 kept
+    days, so days repeat more than in test); the test year is rerun
+    once, after the protocol is frozen (15 Feb). The decay τ (training
+    households) and forecast errors are not affected.

@@ -21,6 +21,7 @@ decay_hours = 3.6    # its decay time, fitted on the 250 training households (de
 [period]  # inclusive; the load year is 2023-11-01 to 2024-10-31 (decision 13)
 start = 2023-11-03
 end = 2024-10-31
+warmup_days = 3  # reserve sold from this many days before start, left out of the results
 
 [frequency]  # decision 21: train, validation or test
 set = "test"
