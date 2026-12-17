@@ -591,3 +591,26 @@ This repo:
     (δ = 0 is hourly + update), 3 communities (seeds 0-2) of 50
     validation households, 12 monthly runs each: 324 runs on cn-03, the
     144 non-margin runs first.
+    November starts on 3 Nov with a 1-day warm-up (not 3): FCR block
+    prices start on 1 Nov 2023, so 3 warm-up days would need October prices.
+    Results (2026-12-17, study c0d39d6, OEL 9356c02; mean ± sd over the 3
+    communities; non-delivery on sold blocks with real load history;
+    revenue before RTE penalties; gain = (FCR − bill) − SC's):
+
+    | controller | non-delivery | undelivered kWh | FCR € | bill € | gain € |
+    |---|---|---|---|---|---|
+    | SC | – | 0 | 0 | −944 | 0 |
+    | NOM (daily) | 63.3 ± 1.8 % | 12,188 | 8,293 | 3,657 | 3,692 ± 258 |
+    | hourly, no update | 11.1 ± 0.6 % | 1,287 | 8,305 | 4,581 | 2,779 ± 197 |
+    | hourly + update | 5.1 ± 0.4 % | 741 | 8,300 | 4,681 | 2,676 ± 204 |
+    | δ = .05 | 4.7 ± 0.4 % | 606 | 7,880 | 4,429 | 2,507 ± 191 |
+    | δ = .10 | 4.1 ± 0.3 % | 485 | 7,458 | 4,153 | 2,360 ± 175 |
+    | δ = .15 | 3.6 ± 0.5 % | 367 | 7,040 | 3,903 | 2,193 ± 162 |
+    | δ = .20 | 3.0 ± 0.3 % | 285 | 6,616 | 3,648 | 2,023 ± 164 |
+    | δ = .30 | 2.7 ± 0.3 % | 169 | 5,770 | 3,138 | 1,688 ± 139 |
+
+    The test-year ranking holds (test: 61, 9 and 5.5 %) in every
+    community. The update halves non-delivery for about 100 € a year;
+    each 0.05 of δ costs about 170 € and removes about 0.5 points.
+    Without a penalty for non-delivery NOM gains most: the choice of
+    controller and δ waits on the RTE penalty valuation.
