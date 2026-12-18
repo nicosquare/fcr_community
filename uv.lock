@@ -1293,11 +1293,12 @@ requires-dist = [
     { name = "pvlib" },
     { name = "pyarrow", specifier = "==25.0.0" },
     { name = "pyomo", specifier = "==6.10.1" },
+    { name = "scikit-learn", marker = "extra == 'learn'", specifier = ">=1.5" },
     { name = "sp-tpm", editable = "oel/packages/sp-tpm" },
     { name = "spflow", specifier = "==1.1.0" },
     { name = "timezonefinder" },
 ]
-provides-extras = ["gurobi"]
+provides-extras = ["gurobi", "learn"]
 
 [package.metadata.requires-dev]
 dev = [
