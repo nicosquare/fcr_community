@@ -61,7 +61,8 @@ the full account of the study; `docs/spec.md` stays the short decision record.
 ## Cluster (`ssh ciai-cpu-2`)
 
 Large experiments run on the reserved SLURM allocation reached by
-`ssh ciai-cpu-2` (node cn-03, 128 CPUs = 64 physical cores, time-limited job;
+`ssh ciai-cpu-2` (128 CPUs = 64 physical cores, 120 GB, time-limited job; the node
+changes with each allocation: cn-03 to 2026-12-18, cn-09 to 2026-12-21;
 ciai-cpu-1 / cn-06 runs other projects: keep this study off it).
 
 - Project: `/nfs-stor/$USER/dev/fcr_community`. uv lives in
