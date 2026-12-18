@@ -284,7 +284,8 @@ This repo:
     (case 1) and excursions of at least 50 mHz for 120 s from the last
     50 Hz instant (case 2), 900 s window. Three deviations of one check in
     12 rolling months are notified. q defaults to 0 (V02 leaves it to the
-    entity's metering) with 1 % of R as a sensitivity; the gain filter
+    entity's metering) with 1 % of R as a sensitivity (reversed by
+    decision 26: 1 % of R on 10 s samples, q = 0 as the sensitivity); the gain filter
     0.8 < K_est/K_th < 1.2 is skipped (the replay's gain is exact). F4 is
     kept although the replay responds instantly, so latency (centralised
     frequency every 10 s, art. 4.S.5.1) can be tested.
@@ -652,3 +653,25 @@ This repo:
     daily plan is worst and the largest margin tried is best, still
     rising at δ = 0.3. Next: δ = 0.4 and 0.5, and the planner's unheld
     weight (now a flat 100 €/kW) set from this charge.
+26. **F2/F4 on RTE's telemetry** (2026-12-18): the validation runs gave
+    hundreds of F2/F4 deviations a year for every controller (hourly +
+    update, community 0: 536 of 2,577 F2 events and 235 of 1,432 F4),
+    484 of the 536 F2 deviations in blocks without non-delivery, whose
+    largest power error is 0 at the median (0.2 % of R at the 90th
+    percentile). Two causes in the check, not in the batteries:
+    (1) with q = 0 the comparison is exact, so a response summed over 50
+    members, off by about 1e-13 kW from float rounding, is outside the
+    envelope whenever its lower edge is the expected change; on 10
+    validation frequency days an exact response summed this way gave 4 F2
+    deviations in 63 events, none with a 1e-6 kW margin. (2) The check ran
+    on every 1 s sample, while RTE measures each reserve entity with
+    "une télémesure de puissance active au pas 10 secondes"
+    ([SSY rules art. 4.F.2](https://www.cre.fr/fileadmin/Documents/Deliberations/import/240229_2024-44_approbation_regles_SSY_Regles.pdf)),
+    so dips of a few seconds counted; RTE's thresholds also absorb
+    "les incertitudes de mesure" and sampling errors (art. 4.L.3.3).
+    OEL PR #88 checks the envelope every `telemetry_step_s` from t0 and
+    always adds 1e-9 R to q; study PR #21 sets `[checks]`
+    `telemetry_step_s = 10` and q = `quantisation_share` × R = 1 % of R
+    (RTE gives no value; 1 % is the non-delivery tolerance), with q = 0
+    as the sensitivity. The new counts come with the next cluster batch;
+    RTE's deduction for notified failures is valued after it.
