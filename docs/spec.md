@@ -614,3 +614,41 @@ This repo:
     each 0.05 of δ costs about 170 € and removes about 0.5 points.
     Without a penalty for non-delivery NOM gains most: the choice of
     controller and δ waits on the RTE penalty valuation.
+25. **Valuing failures with RTE's rules** (2026-12-18): RTE does not
+    price a failed block; its frequency rules
+    ([CRE deliberation 2024-44, SSY rules](https://www.cre.fr/fileadmin/Documents/Deliberations/import/240229_2024-44_approbation_regles_SSY_Regles.pdf),
+    in force in the study year) have two charges.
+    (1) Declared shortfall (art. 4.M.3.1.3): per 15 min the provider pays
+    |shortfall MW| × (P + max(0.2 P, |spot|)) / 4, P the marginal FCR
+    price in €/MW/h, spot the French day-ahead price; the up/down weight
+    a cancels for symmetric FCR. (2) Notified performance failures
+    (art. 4.L.3.2, 4.M.4): 3 F2 (900 s) or F4 (120 s) deviations in 12
+    rolling months are notified; 33 % of the reserve then counts as
+    unavailable and 1.2 × P/4 × 33 % × scheduled MW is deducted per
+    15 min until compliance is declared (start at most 60 days before
+    notification; capped at 12 months of revenue).
+    The study applies (1) to the reserve the last re-plan before a block
+    leaves unheld, assumed declared and not waived as an unplanned
+    outage, with ENTSO-E A44 hourly prices (OEL PR #86; study PR #20,
+    `runner.shortfall_charge`; Nov 2023-Oct 2024 mean 54.6 €/MWh, 381
+    negative hours). (2) waits: every controller has hundreds of F2/F4
+    deviations a year (hourly + update about 540 F2 and 240 F4), so all
+    would be notified at once; the deviation count is checked first.
+    Validation year (mean ± sd over 3 communities, gain over SC):
+
+    | controller | unheld MW·h | charge € | gain before € | gain after € |
+    |---|---|---|---|---|
+    | NOM (daily) | 100 | 6,659 | 3,692 | −2,967 ± 124 |
+    | hourly, no update | 72 | 4,628 | 2,779 | −1,849 ± 116 |
+    | hourly + update | 52 | 3,240 | 2,676 | −565 ± 107 |
+    | δ = .05 | 46 | 2,864 | 2,507 | −357 ± 82 |
+    | δ = .10 | 40 | 2,499 | 2,360 | −139 ± 40 |
+    | δ = .15 | 34 | 2,149 | 2,193 | +44 ± 52 |
+    | δ = .20 | 29 | 1,832 | 2,023 | +192 ± 87 |
+    | δ = .30 | 21 | 1,299 | 1,688 | +389 ± 54 |
+
+    A sold MW·h earns about 4.7 €; declared unheld it costs about 62 €,
+    so 3 % unheld reserve outweighs the gain. The order reverses: the
+    daily plan is worst and the largest margin tried is best, still
+    rising at δ = 0.3. Next: δ = 0.4 and 0.5, and the planner's unheld
+    weight (now a flat 100 €/kW) set from this charge.
