@@ -128,7 +128,8 @@ def simulate(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, p
              block_prices: pd.DataFrame, frequency: Callable[[date], np.ndarray], start: date, end: date,
              *, retail: Mapping[str, float], gamma_hours: float = 0.0, margin: float = 0.0,
              replan_hours: float = 24.0, decay_hours: float | None = None, decay_shape: float = 1.0,
-             sell: bool = True, warmup_days: int = 0, threads: int = 1) -> tuple[pd.DataFrame, dict[str, np.ndarray]]:
+             sell: bool = True, warmup_days: int = 0, checks: tuple[float, float | None] = (0.01, 10.0),
+             threads: int = 1) -> tuple[pd.DataFrame, dict[str, np.ndarray]]:
     """Per-block results and 15-min flows (net grid kW and stored kWh per member).
 
     Decision 23: the plan is redone every ``replan_hours`` (24: once a day at 08:00) from
@@ -268,7 +269,8 @@ def simulate(members: Sequence[Member], curves: pd.DataFrame, pv: Mapping[int, p
     if rows:
         f_all, d_all, cap_all = (np.concatenate(x) for x in zip(*series))
         t0 = {key: [] for key in ("F2", "F4")}
-        for e in performance_events(f_all, d_all, cap_all, dt_s=1.0):
+        for e in performance_events(f_all, d_all, cap_all, dt_s=1.0, quantisation_kw=checks[0] * cap_all,
+                                    telemetry_step_s=checks[1]):
             t0[e.check].append((e.t0_s, e.deviation))
         for row, (a, b) in zip(rows, spans):
             for c in ("F2", "F4"):
@@ -358,7 +360,9 @@ def run(config: dict, out: Path, data: Path = Path("data"), threads: int = 1) ->
                              replan_hours=c["controller"]["replan_hours"],
                              decay_hours=c["controller"]["decay_hours"] if c["controller"]["forecast_update"] else None,
                              decay_shape=c["controller"]["decay_shape"],
-                             sell=name != "SC", warmup_days=c["period"]["warmup_days"], threads=threads)
+                             sell=name != "SC", warmup_days=c["period"]["warmup_days"],
+                             checks=(c["checks"]["quantisation_share"], c["checks"]["telemetry_step_s"]),
+                             threads=threads)
     out.mkdir(parents=True, exist_ok=True)
     blocks.to_csv(out / "blocks.csv", index=False)
     np.savez_compressed(out / "flows.npz", **flows)
