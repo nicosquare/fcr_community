@@ -10,7 +10,8 @@ import pytest
 
 from fcr_community.community import draw_members
 from fcr_community.runner import (
-    apply_overrides, clock_frequency, corrected_baseline, grid_bill, pair_frequency_day, simulate,
+    apply_overrides, clock_frequency, corrected_baseline, grid_bill, pair_frequency_day, shortfall_charge,
+    simulate,
 )
 
 TEST = (date(2020, 4, 1), date(2021, 3, 31))
@@ -85,3 +86,12 @@ def test_grid_bill_nets_member_meters_inside_the_community():
     bill = grid_bill(net, {"import": 0.2, "shared": 0.05, "export": 0.01})
     assert bill["import_kwh"] == 0.5 and bill["export_kwh"] == 1.25 and bill["shared_kwh"] == 0.25
     assert np.isclose(bill["bill_eur"], 0.2 * 0.25 + 0.05 * 0.25 - 0.01 * 1.0)
+
+
+def test_shortfall_charge_pays_back_the_price_plus_spot_or_a_fifth_of_it():
+    blocks = pd.DataFrame({"start": ["2024-01-15 00:00:00+01:00", "2024-01-15 04:00:00+01:00"],
+                           "hours": [4.0, 4.0], "price_eur_per_mw": [8.0, 8.0], "unheld_kw": [500.0, 0.0]})
+    spot = pd.Series([10.0, -1.0, 0.1, 100.0, 50.0, 50.0, 50.0, 50.0],
+                     index=pd.date_range("2024-01-14 23:00", periods=8, freq="h", tz="UTC"))
+    # 2 EUR/MW/h; per hour max(0.4, |spot|) = 10, 1, 0.4, 100; 0.5 MW unheld
+    assert np.allclose(shortfall_charge(blocks, spot), [0.5 * (4 * 2 + 111.4), 0.0])

@@ -316,6 +316,22 @@ def grid_bill(net_kw: np.ndarray, retail: Mapping[str, float]) -> dict[str, floa
     return {"import_kwh": m.sum(), "export_kwh": x.sum(), "shared_kwh": s.sum(), "bill_eur": bill.sum()}
 
 
+def shortfall_charge(blocks: pd.DataFrame, spot: pd.Series) -> pd.Series:
+    """EUR RTE charges for reserve declared unheld before its block starts (SSY rules art. 4.M.3.1.3).
+
+    Per MW and hour: the block's capacity price plus max(0.2 x that price, |spot|); FCR is
+    symmetric, so the up/down weighting drops out. `spot` is EUR/MWh indexed by UTC hour.
+    """
+    p_h = blocks["price_eur_per_mw"] / blocks["hours"]
+    charge = np.zeros(len(blocks))
+    for i, (start, hours, p, kw) in enumerate(zip(pd.to_datetime(blocks["start"], utc=True),
+                                                  blocks["hours"], p_h, blocks["unheld_kw"])):
+        if kw > 0:
+            s = spot.reindex(pd.date_range(start, periods=int(hours), freq="h")).to_numpy()
+            charge[i] = kw / 1000 * np.sum(p + np.maximum(0.2 * p, np.abs(s)))
+    return pd.Series(charge, index=blocks.index)
+
+
 def run(config: dict, out: Path, data: Path = Path("data"), threads: int = 1) -> pd.DataFrame:
     c = config
     name = c["controller"]["name"]

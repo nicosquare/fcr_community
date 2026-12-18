@@ -44,6 +44,8 @@ from open_energy_lab.demand.enedis import (
     fetch_enedis_raw,
     fetch_enedis_table_csv,
 )
+from open_energy_lab.market.entsoe import (DEFAULT_ENTSOE_ENDPOINT, EntsoeMarketDataRequest,
+                                           fetch_entsoe_day_ahead_prices)
 from open_energy_lab.market.fcr_prices import (
     fcr_cooperation_results_url,
     fetch_fcr_cooperation_day,
@@ -66,7 +68,7 @@ ENEDIS_CURVES = {MAIN_CURVES: "3ket93wc3f10d6z-rym-eyn6",
 ENEDIS_CHARACTERISTICS = "7qfw76boszg70pojeei4tvti"
 FREQUENCY_RECORD = "https://zenodo.org/api/records/5105820"
 FREQUENCY_FILES = tuple(f"{year}_cleansed.zip" for year in range(2012, 2022))
-SOURCES = ("fcr-prices", "rte", "pvgis", "enedis", "frequency")
+SOURCES = ("fcr-prices", "spot", "rte", "pvgis", "enedis", "frequency")
 
 
 def download_fcr_prices(folder: Path, start: date, end: date, *, force: bool = False,
@@ -105,6 +107,27 @@ def download_rte(folder: Path, start: date, end: date, *, force: bool = False,
     _provenance(folder, source="RTE balancing_capacity v5 procured_reserves",
                 url="https://data.rte-france.com/cgu", files=files,
                 note="reuse allowed with the source cited (CGU art. 9); price unit unchecked")
+
+
+def download_spot(folder: Path, start: date, end: date, *, force: bool = False,
+                  env_file: Path = Path(".env")) -> Path:
+    """French day-ahead prices (ENTSO-E A44), hourly EUR/MWh, one request for the period."""
+    table = folder / "fr_day_ahead.csv"
+    if table.exists() and not force:
+        return table
+    token = read_credentials(("ENTSOE_API_TOKEN",), env_file=env_file)["ENTSOE_API_TOKEN"]
+    prices = fetch_entsoe_day_ahead_prices(EntsoeMarketDataRequest(
+        requested_start_utc=datetime.combine(start, datetime.min.time(), PARIS).astimezone(UTC),
+        requested_end_utc=datetime.combine(end + timedelta(days=1), datetime.min.time(), PARIS).astimezone(UTC),
+        source_endpoint=DEFAULT_ENTSOE_ENDPOINT, raw_retention_policy="digest_only",
+        normalization_version="fcr-community-1"), api_token=token)
+    folder.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame([(p.interval.start_utc.isoformat(), p.value) for p in prices],
+                 columns=["start_utc", "eur_per_mwh"]).to_csv(table, index=False)
+    _provenance(folder, source="ENTSO-E Transparency Platform, day-ahead prices (A44), France",
+                url="https://transparency.entsoe.eu/", files={table.name: _sha256(table.read_bytes())},
+                note="hourly EUR/MWh; ENTSO-E terms of use, keep local")
+    return table
 
 
 def download_pvgis(folder: Path, *, force: bool = False,
@@ -187,6 +210,8 @@ def main(argv: list[str] | None = None) -> int:
     steps = {
         "fcr-prices": lambda: download_fcr_prices(data / "fcr_prices", args.start, args.end,
                                                   force=args.force),
+        "spot": lambda: download_spot(data / "spot", args.start, args.end, force=args.force,
+                                      env_file=args.env_file),
         "rte": lambda: download_rte(data / "rte_procured_reserves", args.start, args.end,
                                     force=args.force, env_file=args.env_file),
         "pvgis": lambda: download_pvgis(data / "pvgis", force=args.force),
