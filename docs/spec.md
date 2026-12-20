@@ -675,3 +675,41 @@ This repo:
     (RTE gives no value; 1 % is the non-delivery tolerance), with q = 0
     as the sensitivity. The new counts come with the next cluster batch;
     RTE's deduction for notified failures is valued after it.
+27. **Notified failures, valued as bounds** (2026-12-20): cluster batch 1
+    (360 runs, study 1ffa9d1, OEL 61deebd) reran the validation year with
+    the decision-26 check and added δ = 0.4 and 0.5. Revenue, bill and
+    unheld reserve match decision 25 exactly. F2/F4 deviations a year
+    (mean of 3 communities) fell from 579/239 to 15/5 for hourly + update,
+    from 1,571/624 to 620/191 for NOM, and are 3.3/0 at δ = 0.4 and 2.7/0
+    at δ = 0.5. Every remaining deviation at δ ≥ 0.4 is in a block that
+    failed to deliver, on a few winter days (10 Jan 2024 alone has
+    deviations in 27 of the 30 controller-community runs).
+    Charge (1) for the new margins: δ = 0.4 unheld 14 MW·h, charge 908 €,
+    gain 1,327 € before and +419 ± 70 € after; δ = 0.5 unheld 10 MW·h,
+    charge 602 €, gain 946 € before and +344 ± 74 € after. Charge (1)
+    alone peaks at δ ≈ 0.4; 0.3 to 0.5 lie within one sd.
+    Charge (2) depends on when compliance is declared, which the rules do
+    not fix, so it is given as bounds per community: lower 0 (declared at
+    once); upper 1.2 × 33 % of revenue from 60 days before the third F2
+    or F4 deviation of the year to its end (no declaration). Upper bound,
+    mean over communities, and gain after both charges:
+
+    | controller | notified (of 3) | charge (2) € | gain after (1)+(2) € |
+    |---|---|---|---|
+    | NOM (daily) | 3 | 3,284 | −6,251 |
+    | hourly, no update | 3 | 3,289 | −5,138 |
+    | hourly + update | 3 | 3,253 | −3,818 |
+    | δ = .05 | 3 | 3,055 | −3,412 |
+    | δ = .10 | 3 | 2,892 | −3,031 |
+    | δ = .15 | 3 | 2,729 | −2,685 |
+    | δ = .20 | 3 | 2,539 | −2,347 |
+    | δ = .30 | 3 | 2,191 | −1,802 |
+    | δ = .40 | 2 | 1,225 | −806 |
+    | δ = .50 | 1 | 416 | −72 |
+
+    Under the upper bound no controller gains over SC and the largest
+    margin comes closest; under the lower bound δ = 0.4 is best. Either
+    way the failures that matter are energy exhaustion on a few days with
+    long one-sided frequency deviations, which a fixed δ covers only by
+    cutting the offer every day. Next: an offer rule that sizes the 08:00
+    offer to that risk.
