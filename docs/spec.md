@@ -742,3 +742,26 @@ This repo:
     within 6 months), so no community is notified. Hourly + update with Γ
     replaces FIX δ as the candidate controller; a refinement batch
     (Γ = 0.375, 0.625, 0.75 h) runs before the choice is frozen.
+29. **Energy buffer frozen at Γ = 0.75 h** (2026-12-21): the refinement
+    batch (108 runs, study d8fb0d9, OEL 61deebd) added Γ = 0.375, 0.625
+    and 0.75 h. Validation year, mean ± sd over 3 communities, gain over
+    SC after both charges (upper bound of (2)):
+
+    | Γ | non-delivery | revenue € | notified (of 3) | max F2/F4 per community | gain after (1)+(2) € |
+    |---|---|---|---|---|---|
+    | 0.25 h | 1.0 % | 8,236 | 3 | | −2,554 ± 122 |
+    | 0.375 h | 0.4 % | 8,148 | 1 | | +424 ± 1,749 |
+    | 0.5 h | 0.3 % | 7,955 | 0 | 2 / 1 | +1,658 ± 163 |
+    | 0.625 h | 0.2 % | 7,507 | 0 | 1 / 1 | +1,876 ± 207 |
+    | 0.75 h | 0.1 % | 6,819 | 0 | 0 / 0 | +1,800 ± 230 |
+    | 1.0 h | 0.2 % | 5,529 | 0 | | +1,242 ± 266 |
+
+    A notification is a cliff (about 3,000 € a year for one community),
+    and the deviations come almost all from one day (10 Jan 2024).
+    0.625 and 0.75 h differ by 76 €, within one sd; 0.75 h is the only
+    value with no F2/F4 deviation in any community, so it keeps the most
+    distance from the threshold in a harder test year. Frozen protocol
+    for the test year: hourly re-planning with the forecast update,
+    δ = 0, Γ = 0.75 h (`configs/base.toml`, study PR #22). Reference
+    controllers (SC, daily plan, no buffer, δ) are run with
+    `controller.gamma_hours=0`.
