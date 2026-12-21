@@ -713,3 +713,32 @@ This repo:
     long one-sided frequency deviations, which a fixed δ covers only by
     cutting the offer every day. Next: an offer rule that sizes the 08:00
     offer to that risk.
+28. **Energy buffer instead of a power margin** (2026-12-21): cluster
+    batch 2 (108 runs, study d8fb0d9, OEL 61deebd) ran hourly + update
+    with δ = 0 and the planner's existing energy buffer Γ
+    (`controller.gamma_hours`: each member keeps T_min r + min(Γ, τ) r̄
+    of energy above its floor and below its ceiling, τ the time since
+    08:00 D-1, r̄ its largest reserve so far) at 0.25, 0.5 and 1.0 h.
+    Validation year, mean ± sd over 3 communities, gain over SC (€):
+
+    | controller | non-delivery | revenue | charge (1) | notified (of 3) | after (1) | after (1)+(2) upper |
+    |---|---|---|---|---|---|---|
+    | hourly + update | 5.1 % | 8,300 | 3,240 | 3 | −565 | −3,818 |
+    | δ = .40 | 2.1 % | 4,925 | 908 | 2 | +419 ± 70 | −806 |
+    | δ = .50 | 1.8 % | 4,083 | 602 | 1 | +344 ± 74 | −72 |
+    | Γ = 0.25 h | 1.0 % | 8,236 | 2,063 | 3 | +597 ± 104 | −2,554 |
+    | Γ = 0.5 h | 0.3 % | 7,955 | 980 | 0 | +1,658 ± 163 | +1,658 ± 163 |
+    | Γ = 1.0 h | 0.2 % | 5,529 | 62 | 0 | +1,242 ± 266 | +1,242 ± 266 |
+
+    Γ = 0.5 h keeps 96 % of the revenue, cuts non-delivery from 5.1 to
+    0.3 % and is the first controller that gains over SC under the upper
+    bound of charge (2): keeping energy targets the failures (energy
+    exhaustion on long one-sided deviations) where δ cut power in every
+    block. Its F2/F4 deviations are 1-2 F2 and 1 F4 per community, all on
+    10 Jan 2024. RTE counts each criterion on its own: "au moins trois
+    fois sur une durée de 12 Mois glissants" (SSY art. 4.L.3.2.2.2.2 for
+    F2; art. 4.L.3.2.2.4.3 for F4, where three deviations raise an alert
+    that becomes a notification once confirmed by the provider or by tests
+    within 6 months), so no community is notified. Hourly + update with Γ
+    replaces FIX δ as the candidate controller; a refinement batch
+    (Γ = 0.375, 0.625, 0.75 h) runs before the choice is frozen.
