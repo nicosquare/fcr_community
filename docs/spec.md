@@ -765,3 +765,24 @@ This repo:
     δ = 0, Γ = 0.75 h (`configs/base.toml`, study PR #22). Reference
     controllers (SC, daily plan, no buffer, δ) are run with
     `controller.gamma_hours=0`.
+30. **Pooled planner scaling** (2026-12-21, measurement for the
+    multi-community design): one 40 h solve of the community planner with
+    N members, built by tiling a 50-member validation problem (each copy's
+    load and PV scaled by U(0.9, 1.1)), Γ = 0.75 h, the runner's solver
+    (HiGHS interior point with crossover), 1 thread, on the shared server:
+
+    | members | ≈ communities | solve | peak memory | offer |
+    |---|---|---|---|---|
+    | 50 | 1 | 9.5 s | 0.2 GB | 1.1 MW |
+    | 250 | 5 | 129 s | 0.5 GB | 5.7 MW |
+    | 500 | 10 | 938 s | 0.9 GB | 11.4 MW |
+    | 1,000 | 20 | > 300 s (OEL default limit; not rerun) | | |
+
+    Time grows about n^1.6 from 50 to 250 members and n^2.9 from 250 to
+    500, so 1,000 members would take about 2 h by extrapolation. One
+    central plan for a pool near 1 MW fits an hourly re-plan only just,
+    and not a larger pool or a shorter cadence. Multi-community
+    coordination therefore needs decomposition (per-community MPC with a
+    coordination step) or a learned coordinator; central MPC at 250
+    members is the reference for both. Not tried: more threads, primal
+    simplex, real households from different communities.
