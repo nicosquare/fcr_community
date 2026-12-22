@@ -786,3 +786,35 @@ This repo:
     coordination step) or a learned coordinator; central MPC at 250
     members is the reference for both. Not tried: more threads, primal
     simplex, real households from different communities.
+31. **Test year** (2026-12-22): the frozen protocol (decision 29) and
+    its references were run once on the test households and test
+    frequency days: 5 communities (seeds 0-4) of 50, 3 Nov 2023 - 31 Oct
+    2024 (364 days), 360 runs, study 649a344. Mean ± sd over
+    communities, gain over SC (€ a year):
+
+    | controller | non-delivery | revenue | F2/F4 dev. | notified (of 5) | after (1) | after (1)+(2) upper |
+    |---|---|---|---|---|---|---|
+    | frozen: hourly + update, Γ = 0.75 h | 0.1 % | 6,662 | 0 / 0 | 0 | +2,026 ± 209 | +2,026 ± 209 |
+    | δ = 0.4 | 1.8 % | 4,836 | 6.0 / 1.4 | 5 | +729 ± 101 | −872 ± 175 |
+    | hourly + update | 4.3 % | 8,199 | 15.8 / 2.2 | 5 | +184 ± 218 | −3,063 ± 343 |
+    | hourly, no update | 9.7 % | 8,207 | 30.0 / 3.6 | 5 | −690 ± 206 | −3,940 ± 350 |
+    | daily plan | 60.4 % | 8,198 | 489 / 128 | 5 | −2,796 ± 228 | −6,043 ± 325 |
+
+    Paired two-way cluster bootstrap (spec "Experiment sizes"): daily
+    gain after charge (1), resampling the 364 days and the 5 communities
+    independently, 10,000 resamples, 95 % percentile intervals of the
+    annual difference. Charge (2) is annual, so it is reported as the
+    notified count above, not resampled.
+
+    | frozen minus | difference € a year | 95 % interval |
+    |---|---|---|
+    | SC | +2,026 | [1,640, 2,660] |
+    | δ = 0.4 | +1,298 | [1,080, 1,618] |
+    | hourly + update | +1,842 | [1,247, 2,411] |
+    | hourly, no update | +2,716 | [2,172, 4,015] |
+    | daily plan | +4,822 | [3,915, 5,514] |
+
+    The frozen controller beats every reference with all intervals above
+    zero, confirms validation (+1,800 ± 230) at about 40 € per household
+    a year, and is the only controller with no F2/F4 deviation and no
+    notification; every reference is notified in all 5 communities.
